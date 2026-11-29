@@ -85,13 +85,14 @@ class SeedSuratTunggakanCommand extends Command
             $unit = UnitHunian::where('nomor_rumah', $target['nomor_rumah'])->first();
             if (! $unit) {
                 $this->warn("Unit {$target['nomor_rumah']} tidak ditemukan, lewati.");
+
                 continue;
             }
 
             $currentBaseMeter = 5000 + ($unit->id * 20);
 
             foreach ($target['months'] as $m) {
-                $carbonDate = Carbon::parse($m['priode'] . '-01');
+                $carbonDate = Carbon::parse($m['priode'].'-01');
                 $bulan = (int) $carbonDate->format('m');
                 $tahun = (int) $carbonDate->format('Y');
 
@@ -107,8 +108,8 @@ class SeedSuratTunggakanCommand extends Command
                         'foto_meter' => 'sample_meter.jpg',
                         'angka_meter_bulanlalu' => $currentBaseMeter,
                         'angka_meter' => $currentBaseMeter + $m['vol'],
-                        'latitude' => -5.147265,
-                        'longitude' => 119.433131,
+                        'latitude' => -4.007468,
+                        'longitude' => 119.661131,
                         'status_verifikasi' => 'valid',
                         'confidence_score' => 96.0,
                         'is_ocr_corrected' => false,
@@ -140,7 +141,7 @@ class SeedSuratTunggakanCommand extends Command
                 $createdCount++;
             }
 
-            $this->line("  ✓ Unit {$unit->nomor_rumah} ({$unit->nama_pemilik}) berhasil diset menunggak " . count($target['months']) . " bulan.");
+            $this->line("  ✓ Unit {$unit->nomor_rumah} ({$unit->nama_pemilik}) berhasil diset menunggak ".count($target['months']).' bulan.');
         }
 
         $this->info("Selesai! {$createdCount} data tagihan tunggakan berhasil diproses.");

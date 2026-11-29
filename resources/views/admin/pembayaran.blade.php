@@ -239,6 +239,26 @@
                         <span>Simpan</span>
                     </button>
                 </div>
+
+                @if(session('pembayaran_success'))
+                <div class="p-3.5 bg-[#DCFCE7] border border-[#86EFAC] rounded-xl flex items-start gap-2.5 shadow-xs" role="status">
+                    <svg class="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-xs font-bold text-[#15803D]">Pembayaran berhasil</p>
+                        <p class="text-[11px] text-[#166534] mt-0.5">{{ session('pembayaran_success') }}</p>
+                    </div>
+                </div>
+                @endif
+
+                @if(!old('_profile_modal') && $errors->any())
+                <div class="p-3.5 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-xs text-[#DC2626] space-y-1" role="alert">
+                    @foreach($errors->all() as $err)
+                        <p>• {{ $err }}</p>
+                    @endforeach
+                </div>
+                @endif
             </form>
         </div>
 

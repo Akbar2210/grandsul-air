@@ -605,7 +605,9 @@ class DashboardController extends Controller
             'timestamp' => Carbon::now(),
         ]);
 
-        return redirect()->route('admin.riwayat-pembayaran')->with('success', "Pembayaran Unit {$tagihan->unit->nomor_rumah} berhasil dicatat dengan status ".strtoupper($tagihan->status_bayar).'.');
+        return redirect()
+            ->route('admin.pembayaran')
+            ->with('pembayaran_success', "Unit {$tagihan->unit->nomor_rumah} berhasil dicatat dengan status ".strtoupper($tagihan->status_bayar).'.');
     }
 
     /**

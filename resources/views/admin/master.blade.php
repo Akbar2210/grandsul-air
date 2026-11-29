@@ -13,10 +13,12 @@
     importModal: false,
     addPetugasModal: false,
     editPetugasModal: false,
+    togglePetugasModal: false,
     addBlokModal: false,
     unitData: { id: '', nomor_rumah: '', blok_id: '', nama_pemilik: '', nomor_wa: '', status_huni: 'Dihuni' },
     tarifData: { id: '', blok_konsumsi: '', batas_bawah: 0, batas_atas: '', tarif_per_m3: 0 },
     petugasData: { id: '', name: '', email: '', password: '', zona_type: 'semua', zona_blok: [], is_active: true },
+    togglePetugasTarget: { id: '', name: '', actionUrl: '', isActive: true },
     openEditUnit(u) {
         this.unitData = {
             id: u.id,
@@ -58,6 +60,15 @@
             is_active: Boolean(p.is_active ?? true)
         };
         this.editPetugasModal = true;
+    },
+    openTogglePetugasModal(p, actionUrl) {
+        this.togglePetugasTarget = {
+            id: p.id,
+            name: p.name,
+            actionUrl: actionUrl,
+            isActive: Boolean(p.is_active ?? true)
+        };
+        this.togglePetugasModal = true;
     },
     toggleBlokSelection(blokName) {
         const idx = this.petugasData.zona_blok.indexOf(blokName);
@@ -397,21 +408,23 @@
                 <div class="pt-3 border-t border-[#F1F5F9] flex items-center justify-between">
                     <div>
                         @if($p->id !== auth()->id())
-                        <form action="{{ route('admin.master.petugas.toggle-status', $p->id) }}" method="POST"
-                              onsubmit="return confirm('Apakah Anda yakin ingin {{ ($p->is_active ?? true) ? 'menonaktifkan' : 'mengaktifkan kembali' }} akun petugas {{ $p->name }}?');" class="inline">
-                            @csrf
                             @if($p->is_active ?? true)
-                            <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-xs font-bold text-[#DC2626] transition-colors cursor-pointer shadow-2xs" title="Nonaktifkan jika petugas sudah berhenti bertugas">
+                            <button type="button"
+                                    @click="openTogglePetugasModal({{ Js::from($p) }}, '{{ route('admin.master.petugas.toggle-status', $p->id) }}')"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] hover:bg-[#FEE2E2] text-xs font-bold text-[#DC2626] transition-colors cursor-pointer shadow-2xs"
+                                    title="Nonaktifkan jika petugas sudah berhenti bertugas">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
                                 <span>Nonaktifkan Petugas</span>
                             </button>
                             @else
-                            <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] hover:bg-[#DCFCE7] text-xs font-bold text-[#166534] transition-colors cursor-pointer shadow-2xs" title="Aktifkan kembali akun petugas ini">
+                            <button type="button"
+                                    @click="openTogglePetugasModal({{ Js::from($p) }}, '{{ route('admin.master.petugas.toggle-status', $p->id) }}')"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] hover:bg-[#DCFCE7] text-xs font-bold text-[#166534] transition-colors cursor-pointer shadow-2xs"
+                                    title="Aktifkan kembali akun petugas ini">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                 <span>Aktifkan Kembali</span>
                             </button>
                             @endif
-                        </form>
                         @endif
                     </div>
                     <div class="flex items-center gap-2">
@@ -1117,6 +1130,48 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    {{-- ==================== MODAL KONFIRMASI NONAKTIFKAN / AKTIFKAN PETUGAS ==================== --}}
+    <div x-show="togglePetugasModal"
+         @keydown.escape.window="togglePetugasModal = false"
+         class="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-[#0F172A]/60"
+         style="display: none;"
+         x-transition:enter="transition ease-out duration-150"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-100"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0">
+        <div class="bg-white rounded-2xl border border-[#CBD5E1] shadow-xl max-w-sm w-full p-5 sm:p-6 space-y-4" @click.away="togglePetugasModal = false">
+            <div>
+                <h3 class="text-sm font-bold text-[#0F172A]" x-text="togglePetugasTarget.isActive ? 'Yakin ingin menonaktifkan petugas?' : 'Yakin ingin mengaktifkan kembali petugas?'"></h3>
+                <p class="text-xs text-[#64748B] mt-1 leading-relaxed">
+                    <template x-if="togglePetugasTarget.isActive">
+                        <span>Akun <strong class="text-[#0F172A]" x-text="togglePetugasTarget.name"></strong> tidak dapat masuk atau mencatat meteran sampai diaktifkan kembali.</span>
+                    </template>
+                    <template x-if="!togglePetugasTarget.isActive">
+                        <span>Akun <strong class="text-[#0F172A]" x-text="togglePetugasTarget.name"></strong> akan dapat masuk dan mencatat meteran kembali.</span>
+                    </template>
+                </p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-[#F1F5F9]">
+                <button type="button"
+                        @click="togglePetugasModal = false"
+                        class="w-full py-2.5 px-3 rounded-xl border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#334155] font-semibold text-xs transition-colors cursor-pointer">
+                    Tidak
+                </button>
+                <form :action="togglePetugasTarget.actionUrl" method="POST" class="m-0">
+                    @csrf
+                    <button type="submit"
+                            :class="togglePetugasTarget.isActive ? 'bg-[#DC2626] hover:bg-[#B91C1C]' : 'bg-[#16A34A] hover:bg-[#15803D]'"
+                            class="w-full py-2.5 px-3 rounded-xl text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer"
+                            x-text="togglePetugasTarget.isActive ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan'">
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
     </div>

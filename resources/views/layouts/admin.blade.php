@@ -198,7 +198,7 @@
     </script>
     @stack('styles')
 </head>
-<body class="bg-[#F1F5F9] font-sans text-[#1E293B] antialiased" x-data="{ sidebarOpen: false, profileModal: {{ old('_profile_modal') && $errors->any() ? 'true' : 'false' }} }">
+<body class="bg-[#F1F5F9] font-sans text-[#1E293B] antialiased" x-data="{ sidebarOpen: false, profileModal: {{ old('_profile_modal') && $errors->any() ? 'true' : 'false' }}, logoutModal: false }">
 
     {{-- Mobile Overlay Drawer --}}
     <div
@@ -309,13 +309,10 @@
 
             {{-- Logout Button --}}
             <div class="p-4 border-t border-[#18325B]">
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[#94A3B8] hover:text-[#EF4444] hover:bg-[#142A50] text-sm font-medium transition-colors">
-                        <svg class="w-5 h-5 text-[#EF4444]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
-                        <span>Keluar</span>
-                    </button>
-                </form>
+                <button type="button" @click="logoutModal = true" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[#94A3B8] hover:text-[#EF4444] hover:bg-[#142A50] text-sm font-medium transition-colors cursor-pointer">
+                    <svg class="w-5 h-5 text-[#EF4444]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
+                    <span>Keluar</span>
+                </button>
             </div>
         </aside>
 
@@ -587,6 +584,8 @@
             </div>
         </div>
     </template>
+
+    <x-logout-confirm-modal model="logoutModal" />
 
     @stack('scripts')
 </body>

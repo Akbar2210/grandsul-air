@@ -8,7 +8,8 @@
         'pindai' => ['label' => 'Pindai Meter', 'route' => 'petugas.pindai'],
         'riwayat' => ['label' => 'Riwayat', 'route' => 'petugas.riwayat'],
     ];
-    $namaPetugas = Auth::user()->name ?? 'Petugas';
+    $rawNamaPetugas = Auth::user()->name ?? 'Petugas';
+    $namaPetugas = trim((string) preg_replace('/\s*\([^)]*\)/', '', $rawNamaPetugas)) ?: $rawNamaPetugas;
 @endphp
 
 <script>
@@ -205,13 +206,13 @@
                 </div>
             </div>
 
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" title="Keluar" aria-label="Keluar"
+            <div class="m-0 flex items-center" x-data="{ logoutModal: false }">
+                <button type="button" @click="logoutModal = true" title="Keluar" aria-label="Keluar"
                         class="w-8 h-8 flex items-center justify-center border border-[#18325B] rounded-lg text-[#94A3B8] hover:text-white hover:bg-[#142A50] transition-colors cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
                 </button>
-            </form>
+                <x-logout-confirm-modal model="logoutModal" :compact="true" />
+            </div>
         </div>
     </header>
 

@@ -1,4 +1,4 @@
-`   `<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="utf-8">
@@ -186,32 +186,27 @@
 
             {{-- ==================== BANNER SUKSES & TOMBOL LANJUT KE UNIT BERIKUTNYA ==================== --}}
             @if(session('success'))
-            <div class="p-3.5 bg-[#F0FDF4] border border-[#BBF7D0] rounded-2xl shadow-xs space-y-2">
-                <div class="flex items-start gap-2.5">
-                    <svg class="w-5 h-5 text-[#16A34A] shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <div class="p-3 bg-[#F0FDF4] border border-[#BBF7D0] rounded-xl space-y-2">
+                <div class="flex items-center gap-2">
+                    <svg class="w-4 h-4 text-[#16A34A] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
-                    <div class="flex-1 min-w-0">
-                        <p class="text-xs font-bold text-[#15803D]">{{ session('success') }}</p>
-                        <p class="text-[11px] text-[#166534] mt-0.5">Data telah tercatat dan tersimpan di database.</p>
-                    </div>
+                    <p class="text-xs font-bold text-[#15803D] flex-1 min-w-0">{{ session('success') }}</p>
                 </div>
 
                 @if(session('next_unit_id'))
-                <div class="pt-1">
-                    <a
-                        href="{{ route('petugas.pindai', ['blok_id' => $activeBlok?->id, 'unit_id' => session('next_unit_id')]) }}"
-                        class="w-full py-2.5 px-3 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 shadow-xs transition-colors"
-                    >
-                        <span>Lanjut ke Unit Berikutnya: <strong>{{ session('next_unit_nomor') }}</strong> ({{ session('next_unit_nama') }})</span>
-                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/>
-                        </svg>
-                    </a>
-                </div>
+                <a
+                    href="{{ route('petugas.pindai', ['blok_id' => $activeBlok?->id, 'unit_id' => session('next_unit_id')]) }}"
+                    class="w-full py-2.5 px-3 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors"
+                >
+                    <span>Lanjut ke Unit Berikutnya: <strong>{{ session('next_unit_nomor') }}</strong> ({{ session('next_unit_nama') }})</span>
+                    <svg class="w-4 h-4 text-white shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/>
+                    </svg>
+                </a>
                 @else
-                <div class="p-2 bg-white/80 rounded-xl text-center text-xs text-[#15803D] font-bold">
-                    🎉 Seluruh unit di blok ini telah selesai dicatat!
+                <div class="p-2 bg-white rounded-lg text-center text-xs text-[#15803D] font-bold">
+                    Seluruh unit di blok ini telah selesai dicatat.
                 </div>
                 @endif
             </div>
@@ -270,60 +265,73 @@
 
                 {{-- Status Validasi GPS Unit (Radius 50m) --}}
                 <div
-                    class="p-2.5 rounded-xl border border-l-[3px] text-xs transition-colors"
+                    class="p-3 rounded-xl border text-xs space-y-2.5 transition-colors"
                     :class="{
-                        'bg-[#F0FDF4] border-[#BBF7D0] border-l-[#16A34A] text-[#15803D]': isGpsValid && !gpsUnverified,
-                        'bg-[#FFFBEB] border-[#FDE68A] border-l-[#D97706] text-[#92400E]': isGpsValid && gpsUnverified,
-                        'bg-[#FEF2F2] border-[#FECACA] border-l-[#DC2626] text-[#B91C1C]': !isGpsValid
+                        'bg-[#F0FDF4] border-[#BBF7D0]': isGpsValid && !gpsUnverified,
+                        'bg-[#FFFBEB] border-[#FDE68A]': isGpsValid && gpsUnverified,
+                        'bg-[#FEF2F2] border-[#FECACA]': !isGpsValid
                     }"
                 >
-                    <div class="flex items-start gap-2">
-                        <div class="w-4 h-4 shrink-0 mt-0.5">
-                            <template x-if="isGpsValid && !gpsUnverified">
-                                <svg class="w-4 h-4 text-[#16A34A]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
-                            </template>
-                            <template x-if="isGpsValid && gpsUnverified">
-                                <svg class="w-4 h-4 text-[#D97706]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.007v.007H12v-.007z"/></svg>
-                            </template>
-                            <template x-if="!isGpsValid">
-                                <svg class="w-4 h-4 text-[#DC2626]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                            </template>
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-start gap-2 min-w-0">
+                            <span
+                                class="w-2 h-2 rounded-full shrink-0 mt-1.5"
+                                :class="{
+                                    'bg-[#16A34A]': isGpsValid && !gpsUnverified,
+                                    'bg-[#D97706]': isGpsValid && gpsUnverified,
+                                    'bg-[#DC2626]': !isGpsValid
+                                }"
+                            ></span>
+                            <div class="min-w-0">
+                                <p
+                                    class="font-semibold text-[11px] leading-tight"
+                                    :class="{
+                                        'text-[#15803D]': isGpsValid && !gpsUnverified,
+                                        'text-[#92400E]': isGpsValid && gpsUnverified,
+                                        'text-[#B91C1C]': !isGpsValid
+                                    }"
+                                    x-text="gpsTitle"
+                                ></p>
+                                <p
+                                    class="text-[11px] leading-snug mt-0.5"
+                                    :class="{
+                                        'text-[#166534]': isGpsValid && !gpsUnverified,
+                                        'text-[#92400E]': isGpsValid && gpsUnverified,
+                                        'text-[#B91C1C]': !isGpsValid
+                                    }"
+                                    x-text="gpsStatusMessage"
+                                ></p>
+                            </div>
                         </div>
-                        <div class="flex-1 min-w-0">
-                            <p class="font-bold text-[11px]" x-text="gpsTitle"></p>
-                            <p class="text-[10px] leading-tight mt-0.5 opacity-90" x-text="gpsStatusMessage"></p>
-                        </div>
-                    </div>
 
-                    {{-- Tombol Cek Ulang & Simulasi GPS --}}
-                    <div class="mt-2 pt-2 border-t border-black/5 flex flex-wrap items-center justify-between gap-2 text-[10px]">
                         <button
                             type="button"
                             @click="checkGpsLocation()"
-                            class="px-2.5 py-1 bg-white border border-[#CBD5E1] rounded-lg font-semibold text-[#0F172A] hover:bg-[#F8FAFC] cursor-pointer"
+                            class="px-2.5 py-1 bg-white border border-[#CBD5E1] rounded-lg text-[10px] font-semibold text-[#0F172A] hover:bg-[#F1F5F9] transition-colors shrink-0 cursor-pointer"
                         >
                             Perbarui GPS HP
                         </button>
+                    </div>
 
-                        <div class="flex items-center gap-1.5">
-                            <button
-                                type="button"
-                                @click="useSimulatedOutOfRadiusGps()"
-                                title="Simulasi lokasi berada di luar radius rumah (180 m)"
-                                class="px-2.5 py-1 bg-[#DC2626] text-white rounded-lg font-semibold hover:bg-[#B91C1C] cursor-pointer"
-                            >
-                                Simulasi Luar Radius (180m)
-                            </button>
+                    {{-- Tombol Simulasi GPS --}}
+                    <div class="grid grid-cols-2 gap-2 pt-2 border-t border-black/10 text-[10px]">
+                        <button
+                            type="button"
+                            @click="useSimulatedOutOfRadiusGps()"
+                            title="Simulasi lokasi berada di luar radius rumah (180 m)"
+                            class="w-full py-1.5 px-2 bg-[#DC2626] hover:bg-[#B91C1C] text-white rounded-lg font-semibold transition-colors cursor-pointer text-center"
+                        >
+                            Simulasi Luar Radius (180m)
+                        </button>
 
-                            <button
-                                type="button"
-                                @click="useSimulatedUnitGps()"
-                                title="Simulasi lokasi di depan rumah unit terpilih"
-                                class="px-2.5 py-1 bg-[#16A34A] text-white rounded-lg font-semibold hover:bg-[#15803D] cursor-pointer"
-                            >
-                                Simulasi Tepat di Unit
-                            </button>
-                        </div>
+                        <button
+                            type="button"
+                            @click="useSimulatedUnitGps()"
+                            title="Simulasi lokasi di depan rumah unit terpilih"
+                            class="w-full py-1.5 px-2 bg-[#16A34A] hover:bg-[#15803D] text-white rounded-lg font-semibold transition-colors cursor-pointer text-center"
+                        >
+                            Simulasi Tepat di Unit
+                        </button>
                     </div>
                 </div>
             </div>
@@ -437,7 +445,7 @@
                         <div x-show="isOcrProcessing" class="absolute bottom-2.5 left-2.5 right-2.5 z-30 bg-[#0B1120]/90 px-3 py-2 border border-[#2563EB] rounded-xl flex items-center justify-between text-xs text-white font-semibold">
                             <span class="flex items-center gap-1.5">
                                 <span class="w-2 h-2 rounded-full bg-[#38BDF8] animate-ping"></span>
-                                <span>Menganalisis meter air (<span x-text="ocrProvider"></span>)...</span>
+                                <span>Menganalisis meter air...</span>
                             </span>
                             <svg class="w-4 h-4 animate-spin text-[#60A5FA]" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
                         </div>
@@ -453,12 +461,12 @@
                             </button>
                         </div>
 
-                        {{-- Hasil Deteksi OCR / AI Saran --}}
+                        {{-- Hasil Deteksi OCR Saran --}}
                         <div x-show="ocrDone" class="absolute bottom-2.5 left-2.5 right-2.5 z-30 bg-[#0F172A]/95 px-3 py-2 border border-[#334155] rounded-xl flex items-center justify-between gap-2 text-white">
                             <div class="min-w-0">
                                 <p class="text-[10px] text-[#94A3B8] flex items-center gap-1">
                                     <span class="inline-block w-1.5 h-1.5 rounded-full" :class="confidenceScore < 70 ? 'bg-amber-400' : 'bg-emerald-400'"></span>
-                                    <span>Hasil Analisis AI:</span>
+                                    <span>Hasil Pembacaan:</span>
                                     <span x-show="ocrDone" class="font-semibold" :class="confidenceScore < 70 ? 'text-amber-400' : 'text-emerald-400'" x-text="'(' + Math.round(confidenceScore) + '%)'"></span>
                                     <span x-show="ocrDone && confidenceScore < 70" class="text-amber-300 font-semibold">— Confidence Rendah</span>
                                 </p>
@@ -478,7 +486,6 @@
                 <div class="bg-white border border-[#CBD5E1] rounded-2xl p-3.5 shadow-xs space-y-3">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold text-[#0F172A]">Konfirmasi Angka Meter (m³)</span>
-                        <span class="text-[10px] text-[#64748B]">Bisa diketik manual</span>
                     </div>
 
                     {{-- Counter Input Angka --}}
@@ -839,7 +846,7 @@
                 const canvas = document.getElementById('camera_canvas');
                 if (!video || !canvas) return;
 
-                const maxDim = 720;
+                const maxDim = 640;
                 let width = video.videoWidth || 640;
                 let height = video.videoHeight || 480;
                 if (width > maxDim || height > maxDim) {
@@ -857,11 +864,12 @@
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(video, 0, 0, width, height);
 
-                const dataUrl = canvas.toDataURL('image/jpeg', 0.60);
-                this.photoPreview = dataUrl;
-
                 canvas.toBlob((blob) => {
                     if (blob) {
+                        if (this.photoPreview && this.photoPreview.startsWith('blob:')) {
+                            URL.revokeObjectURL(this.photoPreview);
+                        }
+                        this.photoPreview = URL.createObjectURL(blob);
                         const file = new File([blob], 'meter_snapshot.jpg', { type: 'image/jpeg' });
                         this.photoFile = file;
                         try {
@@ -871,7 +879,7 @@
                         } catch (e) {}
                         this.runOcrProcess();
                     }
-                }, 'image/jpeg', 0.60);
+                }, 'image/jpeg', 0.55);
 
                 this.stopLiveCamera();
             },
@@ -890,7 +898,7 @@
                     const img = new Image();
                     img.onload = () => {
                         const canvas = document.createElement('canvas');
-                        const maxDim = 720;
+                        const maxDim = 640;
                         let w = img.width;
                         let h = img.height;
                         if (w > maxDim || h > maxDim) {
@@ -907,11 +915,12 @@
                         const ctx = canvas.getContext('2d');
                         ctx.drawImage(img, 0, 0, w, h);
 
-                        const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.60);
-                        this.photoPreview = compressedDataUrl;
-
                         canvas.toBlob((blob) => {
                             if (blob) {
+                                if (this.photoPreview && this.photoPreview.startsWith('blob:')) {
+                                    URL.revokeObjectURL(this.photoPreview);
+                                }
+                                this.photoPreview = URL.createObjectURL(blob);
                                 const optimizedFile = new File([blob], file.name ? file.name.replace(/\.[^/.]+$/, '.jpg') : 'meter_upload.jpg', { type: 'image/jpeg' });
                                 this.photoFile = optimizedFile;
                                 try {
@@ -921,7 +930,7 @@
                                 } catch (err) {}
                                 this.runOcrProcess();
                             }
-                        }, 'image/jpeg', 0.60);
+                        }, 'image/jpeg', 0.55);
                     };
                     img.onerror = () => {
                         this.photoFile = file;
@@ -944,6 +953,9 @@
             },
 
             retakeCamera() {
+                if (this.photoPreview && this.photoPreview.startsWith('blob:')) {
+                    URL.revokeObjectURL(this.photoPreview);
+                }
                 this.photoPreview = null;
                 this.photoFile = null;
                 this.ocrDone = false;

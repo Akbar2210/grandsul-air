@@ -1,17 +1,17 @@
 <?php
+
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use App\Models\User;
-use App\Models\TarifAir;
-use App\Models\BlokHunian;
-use App\Models\UnitHunian;
 use App\Models\BacaanMeter;
+use App\Models\BlokHunian;
 use App\Models\Tagihan;
-use App\Models\Pembayaran;
-use Spatie\Permission\Models\Role;
-use Illuminate\Support\Facades\Hash;
+use App\Models\TarifAir;
+use App\Models\UnitHunian;
+use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Models\Role;
 
 class InitDataSeeder extends Seeder
 {
@@ -45,8 +45,8 @@ class InitDataSeeder extends Seeder
         $bloks = [];
         foreach (['A', 'B', 'C', 'D', 'E', 'F'] as $b) {
             $bloks[$b] = BlokHunian::firstOrCreate(
-                ['nama_blok' => 'Blok ' . $b],
-                ['keterangan_wilayah' => 'Perumahan Grand Sulawesi - Sektor ' . $b]
+                ['nama_blok' => 'Blok '.$b],
+                ['keterangan_wilayah' => 'Perumahan Grand Sulawesi - Sektor '.$b]
             );
         }
 
@@ -72,9 +72,9 @@ class InitDataSeeder extends Seeder
             $blokKey = ['A', 'B', 'C', 'D', 'E', 'F'][$i % 6];
             $sampleUnits[] = [
                 'blok' => $blokKey,
-                'no' => $blokKey . '-' . str_pad($i + 15, 2, '0', STR_PAD_LEFT),
-                'nama' => 'Warga ' . $blokKey . ' ' . ($i + 15),
-                'wa' => '08129876' . str_pad($i, 4, '0', STR_PAD_LEFT),
+                'no' => $blokKey.'-'.str_pad($i + 15, 2, '0', STR_PAD_LEFT),
+                'nama' => 'Warga '.$blokKey.' '.($i + 15),
+                'wa' => '08129876'.str_pad($i, 4, '0', STR_PAD_LEFT),
                 'huni' => ($i % 10 === 0) ? 'Kosong' : 'Dihuni',
                 'meter_lalu' => 1000 + ($i * 12),
                 'meter_kini' => 1015 + ($i * 12),
@@ -111,8 +111,8 @@ class InitDataSeeder extends Seeder
                         'foto_meter' => 'sample_meter.jpg',
                         'angka_meter_bulanlalu' => $data['meter_lalu'],
                         'angka_meter' => $data['meter_kini'],
-                        'latitude' => -5.147665,
-                        'longitude' => 119.432731,
+                        'latitude' => -4.007468,
+                        'longitude' => 119.661131,
                         'status_verifikasi' => $data['status'],
                         'confidence_score' => $data['conf'] ?? 95.0,
                         'is_ocr_corrected' => false,

@@ -18,6 +18,7 @@ use Spatie\Permission\Models\Role;
 class SeedSevenHundredData extends Command
 {
     protected $signature = 'app:seed-700';
+
     protected $description = 'Seed exact 700 units, 700 tagihan, 407 lunas, 248 belum lunas, 45 ter-flag as specified in the Academic Proposal';
 
     public function handle()
@@ -239,8 +240,8 @@ class SeedSevenHundredData extends Command
                 'tahun' => $now->year,
                 'angka_meter_bulanlalu' => $standAwal,
                 'angka_meter' => $standKini,
-                'latitude' => -5.147665 + (($idx % 10) * 0.0001),
-                'longitude' => 119.432731 + (($idx % 10) * 0.0001),
+                'latitude' => -4.007468 + (($idx % 10) * 0.0001),
+                'longitude' => 119.661131 + (($idx % 10) * 0.0001),
                 'status_verifikasi' => $statusVerifikasi,
                 'confidence_score' => $conf,
                 'is_ocr_corrected' => false,

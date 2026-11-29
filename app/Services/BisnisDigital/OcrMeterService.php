@@ -72,7 +72,7 @@ class OcrMeterService
      */
     public function optimizeImageForAi(string $binaryData): string
     {
-        if (strlen($binaryData) < 250000) {
+        if (strlen($binaryData) < 90000) {
             return $binaryData;
         }
 
@@ -88,7 +88,7 @@ class OcrMeterService
 
             $w = imagesx($src);
             $h = imagesy($src);
-            $maxDim = 960;
+            $maxDim = 640;
 
             if ($w > $maxDim || $h > $maxDim) {
                 if ($w > $h) {
@@ -106,7 +106,7 @@ class OcrMeterService
             }
 
             ob_start();
-            imagejpeg($src, null, 75);
+            imagejpeg($src, null, 70);
             $compressed = ob_get_clean();
             imagedestroy($src);
 
@@ -175,23 +175,25 @@ class OcrMeterService
         $model = $fallbackModel ?: $primaryModel;
         $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
 
-        $prompt = "Anda adalah asisten AI pembaca angka cerdas (Smart Numeric OCR) untuk sistem pencatatan meter air dan simulasi pengujian.\n".
-            "TUGAS UTAMA: Deteksi dan ekstrak ANGKA APAPUN yang terlihat pada foto ini sekaligus menilai kualitas visual foto secara objektif.\n\n".
-            "PANDUAN PEMBACAAN:\n".
-            "1. Jika pada foto terdapat METERAN AIR, baca deretan angka stand meterannya (biasanya digit roller hitam). Abaikan angka merah kecil/desimal.\n".
-            "2. Jika foto BUKAN meteran air (karena untuk SIMULASI/TESTING, misalnya: angka yang ditulis tangan/cetak di kertas, layar HP/laptop, struk, stiker, buku, nomor rumah, atau objek apapun), BACA ANGKA UTAMA/TERJELAS YANG TERTULIS DI FOTO TERSEBUT.\n".
-            "3. Ambil hanya bilangan bulat positif (contoh: 25, 450, 1011, 1820, 41323).\n".
-            "4. PENILAIAN SKOR CONFIDENCE (0-100) HARUS JUJUR & KETAT TERHADAP KUALITAS GAMBAR:\n".
-            "   - Jika gambar tajam, terang, fokus, dan tegak lurus: berikan confidence 90 - 99.\n".
-            "   - Jika gambar BLUR / KABUR, REDUP / GELAP, MIRING, berbayang, tidak fokus, atau ada pantulan cahaya/silau meskipun angkanya masih bisa dibaca/ditebak: WAJIB berikan confidence RENDAH antara 55 - 68 (contoh: 67).\n".
-            "5. Kembalikan HANYA format JSON valid murni (tanpa format markdown ```json) dengan struktur:\n".
-            "{\"digits\": 1820, \"confidence\": 67, \"raw_text\": \"1820\", \"notes\": \"Foto blur/redup/miring\"}\n".
-            "6. Jika gambar SANGAT BURAM / TIDAK TERBACA SAMA SEKALI atau benar-benar tidak ada angka yang dapat dipastikan, JANGAN MENEBAK — kembalikan:\n".
-            '{"digits": null, "confidence": 0, "raw_text": "", "notes": "OCR gagal membaca angka, silakan input manual"}';
+        $prompt = "Baca angka meteran air (roller digit hitam, abaikan angka merah) atau angka utama pada foto uji (kertas/layar/label). Ambil bilangan bulat positif.\n".
+            "Skor confidence (0-100): tajam & terang = 90-99; blur/redup/miring/silau meski masih terbaca = wajib 55-68; tidak terbaca sama sekali = null & 0.\n".
+            'Balas JSON murni: {"digits":1820,"confidence":95,"raw_text":"1820"}';
+
+        $generationConfig = [
+            'temperature' => 0.1,
+            'maxOutputTokens' => 96,
+            'response_mime_type' => 'application/json',
+        ];
+
+        if (str_contains($model, '3.')) {
+            $generationConfig['thinkingConfig'] = ['thinkingLevel' => 'minimal'];
+        } elseif (str_contains($model, '2.5')) {
+            $generationConfig['thinkingConfig'] = ['thinkingBudget' => 0];
+        }
 
         try {
-            $response = Http::connectTimeout(5)
-                ->timeout(20)
+            $response = Http::connectTimeout(3)
+                ->timeout(12)
                 ->withOptions([
                     'force_ip_resolve' => 'v4',
                 ])
@@ -209,10 +211,7 @@ class OcrMeterService
                             ],
                         ],
                     ],
-                    'generationConfig' => [
-                        'temperature' => 0.1,
-                        'response_mime_type' => 'application/json',
-                    ],
+                    'generationConfig' => $generationConfig,
                 ]);
 
             if (! $response->successful()) {
@@ -253,7 +252,7 @@ class OcrMeterService
                         'raw_text' => (string) $fallbackDigits,
                         'confidence_score' => 92.0,
                         'provider' => 'gemini',
-                        'message' => 'Angka berhasil dideteksi oleh AI Gemini.',
+                        'message' => 'Angka berhasil dideteksi.',
                     ];
                 }
             }
@@ -271,7 +270,7 @@ class OcrMeterService
 
             $digits = (int) $data['digits'];
             $confidence = isset($data['confidence']) ? (float) $data['confidence'] : 95.0;
-            $message = 'Angka meteran berhasil dianalisis oleh AI Gemini.';
+            $message = 'Angka meteran berhasil dideteksi.';
 
             if ($confidence > 0 && $confidence < self::MIN_OCR_CONFIDENCE) {
                 $digits = $this->simulateLowConfidenceOcrMisread($digits);
