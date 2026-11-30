@@ -423,10 +423,7 @@
                     $effPersen = $grandTotalTagihan > 0 ? round(($grandTotalTerbayar / $grandTotalTagihan) * 100, 1) : 0;
                 @endphp
                 <div class="mt-2 text-xs text-[#64748B] flex items-center justify-between">
-                    <span class="inline-flex items-center gap-1.5 font-semibold text-[#0F172A] bg-[#F8FAFC] border border-[#CBD5E1] rounded-md px-2 py-0.5 text-[11px] font-mono tabular-nums">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
-                        <span>{{ $effPersen }}% Efisiensi</span>
-                    </span>
+                    <span class="text-[#16A34A] font-bold text-[11px] font-mono tabular-nums">{{ $effPersen }}% Efisiensi</span>
                     <span>Kas Masuk</span>
                 </div>
             </div>

@@ -90,8 +90,16 @@
                             <svg class="w-8 h-8 text-[#94A3B8]" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5z"/>
                             </svg>
-                            <p class="text-xs font-semibold text-[#475569]">Berkas foto belum tersimpan di storage lokal</p>
-                            <p class="text-[10px] text-[#94A3B8] font-mono break-all">{{ $bacaan->foto_meter ?? '—' }}</p>
+                            @if(($photoState ?? 'missing') === 'archived')
+                                <p class="text-xs font-semibold text-[#334155]">Foto arsip telah dibersihkan untuk efisiensi penyimpanan</p>
+                                <p class="text-[11px] text-[#64748B] leading-snug">Periode melewati {{ $retentionMonths ?? 6 }} bulan &amp; tagihan sudah lunas. Angka pembacaan meter tetap tersimpan.</p>
+                            @elseif(($photoState ?? 'missing') === 'historical')
+                                <p class="text-xs font-semibold text-[#334155]">Data historis awal</p>
+                                <p class="text-[11px] text-[#64748B] leading-snug">Dicatat sebelum pemindaian kamera aktif digunakan.</p>
+                            @else
+                                <p class="text-xs font-semibold text-[#334155]">Berkas foto tidak tersedia di penyimpanan server</p>
+                                <p class="text-[11px] text-[#64748B] leading-snug">Data angka pembacaan meteran tetap tersimpan aman.</p>
+                            @endif
                         </div>
                     @endif
                 </div>

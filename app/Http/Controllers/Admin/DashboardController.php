@@ -13,6 +13,7 @@ use App\Models\TarifAir;
 use App\Models\UnitHunian;
 use App\Models\User;
 use App\Services\BatchProcessing\BatchTagihanService;
+use App\Services\BisnisDigital\MeterPhotoStorageService;
 use App\Services\CyberSecurity\RsaSignatureService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -157,7 +158,7 @@ class DashboardController extends Controller
      * 2. Tinjau Data Ter-flag (Exception-based review)
      * Sesuai SRS Page 9 & Lampiran B (b)
      */
-    public function terflag(Request $request)
+    public function terflag(Request $request, MeterPhotoStorageService $photoStorage)
     {
         $now = Carbon::now();
         $periodeStr = $now->translatedFormat('F Y');
@@ -183,8 +184,19 @@ class DashboardController extends Controller
         $totalTerflagCount = $terflagList->count();
         $totalUnit = UnitHunian::count() ?: 140;
         $validBacaanCount = BacaanMeter::where('status_verifikasi', 'valid')->count();
+        $selectedPhotoUrl = $selected ? $photoStorage->resolvePublicUrl($selected->foto_meter) : null;
+        $selectedPhotoState = $selected ? $photoStorage->classifyPhotoState($selected->foto_meter) : null;
 
-        return view('admin.terflag', compact('terflagList', 'selected', 'periodeStr', 'totalTerflagCount', 'totalUnit', 'validBacaanCount'));
+        return view('admin.terflag', compact(
+            'terflagList',
+            'selected',
+            'selectedPhotoUrl',
+            'selectedPhotoState',
+            'periodeStr',
+            'totalTerflagCount',
+            'totalUnit',
+            'validBacaanCount'
+        ));
     }
 
     /**
@@ -963,7 +975,7 @@ class DashboardController extends Controller
      * 7. Data Master (Unit, Tarif Progresif, Petugas, Blok)
      * Sesuai SRS Page 14 & Lampiran B (g)
      */
-    public function master(Request $request)
+    public function master(Request $request, MeterPhotoStorageService $photoStorage)
     {
         $now = Carbon::now();
         $periodeStr = $now->translatedFormat('F Y');
@@ -1013,6 +1025,8 @@ class DashboardController extends Controller
             ];
         }
 
+        $photoArchiveSummary = $photoStorage->getArchiveSummary();
+
         return view('admin.master', compact(
             'activeTab',
             'units',
@@ -1025,8 +1039,36 @@ class DashboardController extends Controller
             'totalBloksCount',
             'totalTarifsCount',
             'totalTerflagCount',
+            'photoArchiveSummary',
             'periodeStr'
         ));
+    }
+
+    /**
+     * Bersihkan berkas foto meteran arsip (> retensi bulan, status valid, tagihan lunas)
+     */
+    public function cleanupArchivedPhotos(Request $request, MeterPhotoStorageService $photoStorage)
+    {
+        $result = $photoStorage->cleanupExpiredArchivePhotos();
+        $freedSize = $photoStorage->formatBytes($result['reclaimed_bytes']);
+        $tab = $request->input('tab', 'unit');
+
+        AuditLog::create([
+            'user_id' => Auth::id(),
+            'aktivitas' => "Membersihkan arsip foto meteran (> {$result['retention_months']} bulan & lunas): {$result['cleaned_records']} catatan, {$result['deleted_files']} berkas ({$freedSize})",
+            'ip_address' => $request->ip(),
+            'timestamp' => Carbon::now(),
+        ]);
+
+        if ($result['cleaned_records'] === 0) {
+            return redirect()
+                ->route('admin.master', ['tab' => $tab])
+                ->with('success', "Belum ada arsip foto valid & lunas yang melewati batas {$result['retention_months']} bulan untuk dibersihkan.");
+        }
+
+        return redirect()
+            ->route('admin.master', ['tab' => $tab])
+            ->with('success', "Berhasil membersihkan {$result['cleaned_records']} catatan arsip foto ({$result['deleted_files']} berkas dihapus, hemat {$freedSize}).");
     }
 
     /**

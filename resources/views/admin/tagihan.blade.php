@@ -49,7 +49,7 @@
             </div>
 
             <div class="sm:col-span-2">
-                <a href="{{ route('admin.tagihan') }}" class="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-center text-xs font-bold text-[#0F172A] block transition-colors shadow-xs">
+                <a href="{{ route('admin.tagihan') }}" class="w-full py-2.5 px-3 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] border border-[#CBD5E1] text-center text-xs font-bold text-[#334155] block transition-colors shadow-xs">
                     Reset
                 </a>
             </div>

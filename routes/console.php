@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 use Symfony\Component\Process\Process;
 
 Artisan::command('inspire', function () {
@@ -39,3 +40,7 @@ Artisan::command('tunnel', function () {
         }
     });
 })->purpose('Jalankan Cloudflare Tunnel ke http://127.0.0.1:8000');
+
+Schedule::command('app:cleanup-meter-photos')
+    ->monthlyOn(1, '02:00')
+    ->withoutOverlapping();

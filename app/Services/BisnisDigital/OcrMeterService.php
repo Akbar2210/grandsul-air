@@ -2,7 +2,9 @@
 
 namespace App\Services\BisnisDigital;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Konsentrasi Bisnis Digital (Asdianto)
@@ -43,11 +45,46 @@ class OcrMeterService
     }
 
     /**
+     * Mengambil daftar API key Gemini aktif secara berurutan (utama + cadangan 2, 3, dst).
+     *
+     * @return array<int, string>
+     */
+    public function getGeminiApiKeys(): array
+    {
+        $candidates = [
+            (string) config('services.gemini.api_key', ''),
+            (string) config('services.gemini.api_key_2', ''),
+            (string) config('services.gemini.api_key_3', ''),
+        ];
+
+        $extra = config('services.gemini.api_keys', '');
+        if (is_array($extra)) {
+            foreach ($extra as $item) {
+                $candidates[] = (string) $item;
+            }
+        } elseif (is_string($extra) && trim($extra) !== '') {
+            foreach (explode(',', $extra) as $item) {
+                $candidates[] = $item;
+            }
+        }
+
+        $keys = [];
+        foreach ($candidates as $candidate) {
+            $trimmed = trim($candidate);
+            if ($trimmed !== '' && ! in_array($trimmed, $keys, true)) {
+                $keys[] = $trimmed;
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
      * Memeriksa apakah terdapat API Key AI (Gemini atau Google Vision) yang aktif.
      */
     public function hasActiveAiKey(): bool
     {
-        return (string) config('services.gemini.api_key', '') !== ''
+        return $this->getGeminiApiKeys() !== []
             || (string) config('services.google_vision.api_key', '') !== '';
     }
 
@@ -56,7 +93,7 @@ class OcrMeterService
      */
     public function getActiveAiProvider(): string
     {
-        if ((string) config('services.gemini.api_key', '') !== '') {
+        if ($this->getGeminiApiKeys() !== []) {
             return 'Gemini AI Vision';
         }
         if ((string) config('services.google_vision.api_key', '') !== '') {
@@ -131,10 +168,12 @@ class OcrMeterService
             $base64Image = $imageBinaryOrBase64;
         }
 
-        // 1. Prioritaskan Google Gemini AI Vision (Model Multimodal Lebih Akurat untuk Meteran Air)
-        $geminiKey = (string) config('services.gemini.api_key', '');
-        if ($geminiKey !== '') {
-            $geminiResult = $this->extractViaGeminiVision($base64Image, $geminiKey);
+        // 1. Prioritaskan Google Gemini AI Vision dengan rotasi multi API Key (utama -> cadangan 2 -> cadangan 3...)
+        $geminiKeys = $this->getGeminiApiKeys();
+        $geminiResult = null;
+
+        if ($geminiKeys !== []) {
+            $geminiResult = $this->extractViaGeminiWithRotation($base64Image, $geminiKeys);
             if ($geminiResult['success']) {
                 return $geminiResult;
             }
@@ -150,7 +189,7 @@ class OcrMeterService
         }
 
         // 3. Fallback jika tidak ada API key atau keduanya gagal
-        $message = $geminiKey !== ''
+        $message = $geminiKeys !== []
             ? ($geminiResult['message'] ?? 'AI Gemini gagal membaca meteran. Silakan input manual.')
             : 'API Key AI Gemini belum diatur di file .env (GEMINI_API_KEY). Silakan masukkan angka meteran secara manual.';
 
@@ -159,7 +198,7 @@ class OcrMeterService
             'suggested_digits' => null,
             'raw_text' => '',
             'confidence_score' => 0.0,
-            'provider' => $geminiKey !== '' ? 'gemini' : ($googleVisionKey !== '' ? 'google_vision' : 'none'),
+            'provider' => $geminiKeys !== [] ? 'gemini' : ($googleVisionKey !== '' ? 'google_vision' : 'none'),
             'message' => $message,
         ];
     }
@@ -171,8 +210,143 @@ class OcrMeterService
      */
     public function extractViaGeminiVision(string $base64Image, string $apiKey, ?string $fallbackModel = null): array
     {
-        $primaryModel = (string) config('services.gemini.model', 'gemini-3.5-flash-lite');
-        $model = $fallbackModel ?: $primaryModel;
+        return $this->extractViaGeminiWithRotation($base64Image, [$apiKey], $fallbackModel);
+    }
+
+    /**
+     * Menjalankan pembacaan Gemini AI Vision dengan rotasi multi API Key dan fallback model.
+     *
+     * @param  array<int, string>  $apiKeys
+     * @return array{success: bool, suggested_digits: ?int, raw_text: string, confidence_score: float, provider: string, message: string}
+     */
+    private function extractViaGeminiWithRotation(string $base64Image, array $apiKeys, ?string $overrideModel = null): array
+    {
+        $models = $this->getGeminiModels($overrideModel);
+        $lastFailure = [
+            'success' => false,
+            'suggested_digits' => null,
+            'raw_text' => '',
+            'confidence_score' => 0.0,
+            'provider' => 'gemini',
+            'message' => 'OCR gagal membaca angka, silakan input manual',
+        ];
+
+        foreach ($models as $model) {
+            foreach ($this->prioritizeAvailableKeys($apiKeys, $model) as $entry) {
+                $attempt = $this->requestGeminiVisionOnce($base64Image, $entry['key'], $model);
+                $lastFailure = $attempt['result'];
+
+                if ($attempt['result']['success'] || $attempt['unreadable']) {
+                    return $attempt['result'];
+                }
+
+                $this->markKeyCooldown($entry['key'], $model, $attempt['http_status']);
+
+                Log::warning('Gemini OCR beralih ke cadangan karena percobaan gagal.', [
+                    'key_slot' => $entry['slot'],
+                    'model' => $model,
+                    'http_status' => $attempt['http_status'],
+                    'error_detail' => $attempt['error_detail'],
+                ]);
+
+                // Model tidak ditemukan (404) berlaku untuk semua key: langsung lanjut ke model cadangan
+                if ($attempt['http_status'] === 404) {
+                    break;
+                }
+            }
+        }
+
+        return $lastFailure;
+    }
+
+    /**
+     * Mengurutkan API key agar key sehat dicoba lebih dulu sebelum key yang sedang cooldown.
+     *
+     * @param  array<int, string>  $apiKeys
+     * @return array<int, array{slot: int, key: string}>
+     */
+    private function prioritizeAvailableKeys(array $apiKeys, string $model): array
+    {
+        $ready = [];
+        $cooledDown = [];
+
+        foreach ($apiKeys as $index => $apiKey) {
+            $entry = ['slot' => $index + 1, 'key' => $apiKey];
+            if ($this->isKeyInCooldown($apiKey, $model)) {
+                $cooledDown[] = $entry;
+            } else {
+                $ready[] = $entry;
+            }
+        }
+
+        return array_merge($ready, $cooledDown);
+    }
+
+    private function isKeyInCooldown(string $apiKey, string $model): bool
+    {
+        try {
+            return Cache::has($this->geminiCooldownCacheKey($apiKey, $model));
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function markKeyCooldown(string $apiKey, string $model, ?int $httpStatus): void
+    {
+        $seconds = match ($httpStatus) {
+            429 => 60,
+            401, 403 => 300,
+            default => 0,
+        };
+
+        if ($seconds <= 0) {
+            return;
+        }
+
+        try {
+            Cache::put($this->geminiCooldownCacheKey($apiKey, $model), true, $seconds);
+        } catch (\Throwable) {
+            // Abaikan error cache agar alur OCR cadangan tetap berjalan
+        }
+    }
+
+    private function geminiCooldownCacheKey(string $apiKey, string $model): string
+    {
+        return 'ocr_gemini_cooldown_'.sha1($model.'|'.$apiKey);
+    }
+
+    /**
+     * Mengambil daftar model Gemini secara berurutan (primer lalu model cadangan).
+     *
+     * @return array<int, string>
+     */
+    private function getGeminiModels(?string $overrideModel = null): array
+    {
+        $primary = trim((string) ($overrideModel ?: config('services.gemini.model', 'gemini-3.5-flash-lite')));
+        $fallback = trim((string) config('services.gemini.fallback_model', 'gemini-3.5-flash'));
+
+        $models = [];
+        foreach ([$primary, $fallback] as $model) {
+            if ($model !== '' && ! in_array($model, $models, true)) {
+                $models[] = $model;
+            }
+        }
+
+        return $models !== [] ? $models : ['gemini-3.5-flash-lite'];
+    }
+
+    /**
+     * Melakukan satu kali request OCR ke endpoint Gemini API untuk pasangan key & model tertentu.
+     *
+     * @return array{
+     *     result: array{success: bool, suggested_digits: ?int, raw_text: string, confidence_score: float, provider: string, message: string},
+     *     http_status: ?int,
+     *     unreadable: bool,
+     *     error_detail: ?string
+     * }
+     */
+    private function requestGeminiVisionOnce(string $base64Image, string $apiKey, string $model): array
+    {
         $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
 
         $prompt = "Baca angka meteran air (roller digit hitam, abaikan angka merah) atau angka utama pada foto uji (kertas/layar/label). Ambil bilangan bulat positif.\n".
@@ -193,7 +367,7 @@ class OcrMeterService
 
         try {
             $response = Http::connectTimeout(3)
-                ->timeout(12)
+                ->timeout(8)
                 ->withOptions([
                     'force_ip_resolve' => 'v4',
                 ])
@@ -216,22 +390,21 @@ class OcrMeterService
 
             if (! $response->successful()) {
                 $status = $response->status();
-
-                // Jika model primer sibuk (503) atau tidak ditemukan (404), coba model cadangan gemini-3.5-flash
-                if (($status === 503 || $status === 404) && $model !== 'gemini-3.5-flash') {
-                    return $this->extractViaGeminiVision($base64Image, $apiKey, 'gemini-3.5-flash');
-                }
-
                 $errBody = $response->json();
-                $errMsg = data_get($errBody, 'error.message', 'Gagal menghubungi Gemini API');
+                $errMsg = (string) data_get($errBody, 'error.message', 'Gagal menghubungi Gemini API');
 
                 return [
-                    'success' => false,
-                    'suggested_digits' => null,
-                    'raw_text' => '',
-                    'confidence_score' => 0.0,
-                    'provider' => 'gemini',
-                    'message' => "Layanan AI Gemini (HTTP {$status}): {$errMsg}",
+                    'result' => [
+                        'success' => false,
+                        'suggested_digits' => null,
+                        'raw_text' => '',
+                        'confidence_score' => 0.0,
+                        'provider' => 'gemini',
+                        'message' => $this->friendlyGeminiErrorMessage($status),
+                    ],
+                    'http_status' => $status,
+                    'unreadable' => false,
+                    'error_detail' => "HTTP {$status}: {$errMsg}",
                 ];
             }
 
@@ -243,28 +416,37 @@ class OcrMeterService
             $data = json_decode($cleaned, true);
 
             if (! is_array($data)) {
-                // Fallback ekstraksi regex hanya jika model mengembalikan teks mentah (bukan JSON)
                 $fallbackDigits = $this->filterMeterDigits($textResponse);
                 if ($fallbackDigits !== null) {
                     return [
-                        'success' => true,
-                        'suggested_digits' => $fallbackDigits,
-                        'raw_text' => (string) $fallbackDigits,
-                        'confidence_score' => 92.0,
-                        'provider' => 'gemini',
-                        'message' => 'Angka berhasil dideteksi.',
+                        'result' => [
+                            'success' => true,
+                            'suggested_digits' => $fallbackDigits,
+                            'raw_text' => (string) $fallbackDigits,
+                            'confidence_score' => 92.0,
+                            'provider' => 'gemini',
+                            'message' => 'Angka berhasil dideteksi.',
+                        ],
+                        'http_status' => 200,
+                        'unreadable' => false,
+                        'error_detail' => null,
                     ];
                 }
             }
 
             if (! is_array($data) || ! isset($data['digits']) || $data['digits'] === null || (isset($data['confidence']) && (float) $data['confidence'] <= 0)) {
                 return [
-                    'success' => false,
-                    'suggested_digits' => null,
-                    'raw_text' => (string) ($data['raw_text'] ?? $textResponse),
-                    'confidence_score' => 0.0,
-                    'provider' => 'gemini',
-                    'message' => 'OCR gagal membaca angka, silakan input manual',
+                    'result' => [
+                        'success' => false,
+                        'suggested_digits' => null,
+                        'raw_text' => (string) ($data['raw_text'] ?? $textResponse),
+                        'confidence_score' => 0.0,
+                        'provider' => 'gemini',
+                        'message' => 'OCR gagal membaca angka, silakan input manual',
+                    ],
+                    'http_status' => 200,
+                    'unreadable' => true,
+                    'error_detail' => null,
                 ];
             }
 
@@ -278,23 +460,42 @@ class OcrMeterService
             }
 
             return [
-                'success' => true,
-                'suggested_digits' => $digits,
-                'raw_text' => (string) $digits,
-                'confidence_score' => round($confidence, 2),
-                'provider' => 'gemini',
-                'message' => $message,
+                'result' => [
+                    'success' => true,
+                    'suggested_digits' => $digits,
+                    'raw_text' => (string) $digits,
+                    'confidence_score' => round($confidence, 2),
+                    'provider' => 'gemini',
+                    'message' => $message,
+                ],
+                'http_status' => 200,
+                'unreadable' => false,
+                'error_detail' => null,
             ];
         } catch (\Throwable $e) {
             return [
-                'success' => false,
-                'suggested_digits' => null,
-                'raw_text' => '',
-                'confidence_score' => 0.0,
-                'provider' => 'gemini',
-                'message' => 'Kendala koneksi ke AI Gemini: '.$e->getMessage(),
+                'result' => [
+                    'success' => false,
+                    'suggested_digits' => null,
+                    'raw_text' => '',
+                    'confidence_score' => 0.0,
+                    'provider' => 'gemini',
+                    'message' => 'Koneksi ke layanan AI OCR sedang terkendala, silakan input angka meteran secara manual.',
+                ],
+                'http_status' => null,
+                'unreadable' => false,
+                'error_detail' => $e->getMessage(),
             ];
         }
+    }
+
+    private function friendlyGeminiErrorMessage(?int $httpStatus): string
+    {
+        return match ($httpStatus) {
+            429 => 'Kuota AI OCR sedang penuh di semua key cadangan, silakan input angka meteran secara manual.',
+            401, 403 => 'Akses API key AI OCR ditolak, silakan input angka meteran secara manual.',
+            default => 'Layanan AI OCR sementara tidak tersedia, silakan input angka meteran secara manual.',
+        };
     }
 
     /**

@@ -37,7 +37,11 @@ return [
 
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
+        'api_key_2' => env('GEMINI_API_KEY_2'),
+        'api_key_3' => env('GEMINI_API_KEY_3'),
+        'api_keys' => env('GEMINI_API_KEYS'),
         'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        'fallback_model' => env('GEMINI_FALLBACK_MODEL', 'gemini-3.5-flash'),
     ],
 
     'google_vision' => [
@@ -59,6 +63,10 @@ return [
         'center_lat' => (float) env('GEOFENCE_CENTER_LAT', -4.007468),
         'center_lng' => (float) env('GEOFENCE_CENTER_LNG', 119.661131),
         'radius_meters' => (float) env('GEOFENCE_RADIUS_METERS', 700.0),
+    ],
+
+    'meter_photo' => [
+        'retention_months' => max(1, (int) env('METER_PHOTO_RETENTION_MONTHS', 6)),
     ],
 
 ];

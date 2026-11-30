@@ -291,11 +291,8 @@
 
         {{-- ==================== PANEL KANAN: DAFTAR TAGIHAN BELUM LUNAS ==================== --}}
         <div class="bg-white rounded-xl border border-[#CBD5E1] shadow-sm overflow-hidden">
-            <div class="p-5 py-2.5 border-b border-[#F1F5F9] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F8FAFC]/50">
-                <div>
-                    <h3 class="text-sm font-bold text-[#0F172A]">Daftar Tagihan Tertunda</h3>
-                    <p class="text-xs text-[#64748B]">Klik tombol "Pilih" untuk mengisi data otomatis ke form</p>
-                </div>
+            <div class="px-5 py-3.5 border-b border-[#F1F5F9] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F8FAFC]/50">
+                <h3 class="text-sm font-bold text-[#0F172A]">Daftar Tagihan Tertunda</h3>
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F8FAFC] text-[#0F172A] text-xs font-mono font-bold border border-[#CBD5E1] shrink-0 self-start sm:self-auto">
                     <span class="w-1.5 h-1.5 rounded-full bg-[#D97706]"></span>
                     <span>{{ $unpaidBills->count() }} Menunggu</span>

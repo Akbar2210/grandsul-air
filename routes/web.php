@@ -83,6 +83,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/master/petugas/{id}/toggle-status', [AdminDashboardController::class, 'togglePetugasStatus'])->name('master.petugas.toggle-status');
     Route::delete('/master/petugas/{id}', [AdminDashboardController::class, 'destroyPetugas'])->name('master.petugas.destroy');
     Route::post('/master/blok', [AdminDashboardController::class, 'storeBlok'])->name('master.blok.store');
+    Route::post('/master/cleanup-photos', [AdminDashboardController::class, 'cleanupArchivedPhotos'])->name('master.cleanup-photos');
 
     // 8. Audit Log Aktivitas (Read-Only Immutable)
     Route::get('/audit', [AdminDashboardController::class, 'audit'])->name('audit');

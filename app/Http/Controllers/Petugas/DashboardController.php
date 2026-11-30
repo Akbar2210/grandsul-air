@@ -8,12 +8,12 @@ use App\Models\BacaanMeter;
 use App\Models\BlokHunian;
 use App\Models\Notifikasi;
 use App\Models\UnitHunian;
+use App\Services\BisnisDigital\MeterPhotoStorageService;
 use App\Services\BisnisDigital\OcrMeterService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
 
 class DashboardController extends Controller
 {
@@ -122,7 +122,7 @@ class DashboardController extends Controller
         ));
     }
 
-    public function pindai(Request $request, OcrMeterService $ocrMeterService)
+    public function pindai(Request $request, OcrMeterService $ocrMeterService, MeterPhotoStorageService $photoStorage)
     {
         $user = Auth::user();
         $now = Carbon::now();
@@ -314,7 +314,7 @@ class DashboardController extends Controller
         }
 
         // 6. Map seluruh unit dalam blok untuk interaktivitas Alpine.js di Blade
-        $unitsMapped = $units->map(function ($u) {
+        $unitsMapped = $units->map(function ($u) use ($photoStorage) {
             $bacaan = $u->bacaanMeters->first();
             $status = 'belum_dicatat';
             $alasanDitolak = null;
@@ -328,10 +328,7 @@ class DashboardController extends Controller
 
             $hasCoords = ($u->latitude !== null && $u->longitude !== null);
 
-            $fotoUrl = null;
-            if ($bacaan?->foto_meter && ! in_array($bacaan->foto_meter, ['sample_meter.jpg', 'sample.jpg'], true)) {
-                $fotoUrl = asset('storage/'.$bacaan->foto_meter);
-            }
+            $fotoUrl = $photoStorage->resolvePublicUrl($bacaan?->foto_meter);
 
             return [
                 'id' => $u->id,
@@ -356,10 +353,7 @@ class DashboardController extends Controller
         // Data unit terpilih yang siap dikonsumsi di frontend
         $selectedUnitMapped = null;
         if ($selectedUnit) {
-            $selectedFotoUrl = null;
-            if ($bacaanAktifUnit?->foto_meter && ! in_array($bacaanAktifUnit->foto_meter, ['sample_meter.jpg', 'sample.jpg'], true)) {
-                $selectedFotoUrl = asset('storage/'.$bacaanAktifUnit->foto_meter);
-            }
+            $selectedFotoUrl = $photoStorage->resolvePublicUrl($bacaanAktifUnit?->foto_meter);
 
             $selectedUnitMapped = [
                 'id' => $selectedUnit->id,
@@ -472,7 +466,7 @@ class DashboardController extends Controller
         return response()->json($ocrResult);
     }
 
-    public function store(Request $request, OcrMeterService $ocrMeterService)
+    public function store(Request $request, OcrMeterService $ocrMeterService, MeterPhotoStorageService $photoStorage)
     {
         $request->validate([
             'unit_id' => 'required|exists:unit_hunians,id',
@@ -510,6 +504,18 @@ class DashboardController extends Controller
             ]);
 
             return back()->withInput()->with('error', $gpsCheck['message']);
+        }
+
+        // 1b. Cek apakah unit sudah tercatat bulan ini (hanya boleh foto ulang jika belum dicatat atau berstatus ditolak)
+        $existing = BacaanMeter::where('unit_id', $unit->id)
+            ->where('bulan', $currentMonth)
+            ->where('tahun', $currentYear)
+            ->first();
+
+        if ($existing && $existing->status_verifikasi !== 'ditolak') {
+            return back()
+                ->withInput()
+                ->with('error', "Unit {$unit->nomor_rumah} ({$unit->nama_pemilik}) sudah tercatat pada bulan ini.");
         }
 
         // 2. Auto-learn koordinat: jika unit belum punya koordinat, simpan GPS petugas saat ini sebagai titik awal
@@ -566,22 +572,13 @@ class DashboardController extends Controller
         // 4. Upload foto meteran jika ada berkas baru
         $fotoPath = null;
         if ($request->hasFile('foto_meter')) {
-            $fotoPath = $request->file('foto_meter')->store('bacaan_meters', 'public');
-            try {
-                $destPath = public_path('storage/'.$fotoPath);
-                @mkdir(dirname($destPath), 0755, true);
-                @copy(storage_path('app/public/'.$fotoPath), $destPath);
-            } catch (\Throwable) {
-            }
+            $fotoPath = $photoStorage->storeUploadedPhoto($request->file('foto_meter'));
         }
 
-        // 5. Cek apakah sudah ada bacaan bulan ini (misal pencatatan ulang karena ditolak)
-        $existing = BacaanMeter::where('unit_id', $unit->id)
-            ->where('bulan', $currentMonth)
-            ->where('tahun', $currentYear)
-            ->first();
-
+        // 5. Simpan baru atau perbarui catatan yang ditolak sebelumnya
         if ($existing) {
+            $oldFotoPath = $existing->foto_meter;
+
             // Update data yang ada
             $existing->user_id = $user->id;
             if ($fotoPath) {
@@ -599,6 +596,10 @@ class DashboardController extends Controller
             $existing->alasan_penolakan = null; // Reset alasan penolakan setelah diperbaiki
             $existing->save();
             $bacaan = $existing;
+
+            if ($fotoPath && $oldFotoPath && $oldFotoPath !== $fotoPath) {
+                $photoStorage->deletePhotoFiles($oldFotoPath, $existing->id);
+            }
         } else {
             // Buat record baru
             $bacaan = BacaanMeter::create([
@@ -741,7 +742,7 @@ class DashboardController extends Controller
         ));
     }
 
-    public function showRiwayat(int $id)
+    public function showRiwayat(int $id, MeterPhotoStorageService $photoStorage)
     {
         $user = Auth::user();
         $bacaan = BacaanMeter::with(['unit.blok', 'petugas'])->findOrFail($id);
@@ -751,12 +752,9 @@ class DashboardController extends Controller
             abort(403, 'Anda tidak memiliki izin untuk melihat riwayat pencatatan petugas lain.');
         }
 
-        $fotoUrl = null;
-        if ($bacaan->foto_meter) {
-            if (Storage::disk('public')->exists($bacaan->foto_meter) || file_exists(public_path('storage/'.$bacaan->foto_meter))) {
-                $fotoUrl = asset('storage/'.$bacaan->foto_meter);
-            }
-        }
+        $photoState = $photoStorage->classifyPhotoState($bacaan->foto_meter);
+        $fotoUrl = $photoStorage->resolvePublicUrl($bacaan->foto_meter);
+        $retentionMonths = $photoStorage->getRetentionMonths();
 
         $periodeStr = Carbon::now()->translatedFormat('F Y');
 
@@ -764,6 +762,8 @@ class DashboardController extends Controller
             'user',
             'bacaan',
             'fotoUrl',
+            'photoState',
+            'retentionMonths',
             'periodeStr'
         ));
     }

@@ -139,9 +139,9 @@
                     </div>
 
                     <div class="w-full bg-[#1E293B] rounded-2xl overflow-hidden border border-[#334155] shadow-inner relative flex flex-col items-center justify-center p-6 text-white">
-                        @if($selected->foto_meter && !in_array($selected->foto_meter, ['sample_meter.jpg', 'sample.jpg']) && (\Illuminate\Support\Facades\Storage::disk('public')->exists($selected->foto_meter) || file_exists(public_path('storage/' . $selected->foto_meter))))
+                        @if(!empty($selectedPhotoUrl))
                             <div class="w-full max-h-60 rounded-xl overflow-hidden border-2 border-[#3B82F6] relative shadow-lg">
-                                <img src="{{ asset('storage/' . $selected->foto_meter) }}" alt="Foto Bukti Meteran Unit {{ $selected->unit->nomor_rumah ?? '' }}" class="w-full h-56 object-contain bg-[#0F172A]">
+                                <img src="{{ $selectedPhotoUrl }}" alt="Foto Bukti Meteran Unit {{ $selected->unit->nomor_rumah ?? '' }}" class="w-full h-56 object-contain bg-[#0F172A]">
                                 <span class="absolute top-2 left-2 bg-[#2563EB] text-white font-mono font-bold text-[9px] px-2 py-0.5 rounded-md uppercase shadow-xs">
                                     Foto Kamera Petugas • OCR: {{ $selected->confidence_score ?? 95 }}%
                                 </span>
@@ -180,6 +180,11 @@
                                 </div>
                             </div>
                         </div>
+                        @if(($selectedPhotoState ?? null) === 'archived')
+                            <p class="mt-2.5 text-[10px] text-[#94A3B8] text-center">Arsip foto periode lama telah dibersihkan sistem (angka pembacaan tetap tersimpan).</p>
+                        @elseif(($selectedPhotoState ?? null) === 'historical')
+                            <p class="mt-2.5 text-[10px] text-[#94A3B8] text-center">Data historis awal sebelum pemindaian kamera aktif (simulasi dial meter).</p>
+                        @endif
                         @endif
 
                         <div class="mt-4 w-full bg-black/75 rounded-xl p-2.5 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between text-[10px] text-[#CBD5E1] gap-1 font-mono tabular-nums">

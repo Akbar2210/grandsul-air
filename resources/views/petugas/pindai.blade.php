@@ -352,6 +352,20 @@
                 <input type="file" id="fallback_camera_input" accept="image/*" capture="environment" class="hidden" @change="handleImageFileSelected($event)">
                 <input type="file" id="gallery_upload_input" accept="image/jpeg,image/png,image/jpg,image/webp" class="hidden" @change="handleImageFileSelected($event)">
 
+                {{-- Notifikasi Merah Jika Unit Sudah Tercatat & Mencoba Foto/Upload Ulang --}}
+                <div
+                    id="already_recorded_alert"
+                    x-show="alreadyRecordedWarning !== ''"
+                    x-transition
+                    style="display: none;"
+                    class="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-2xl shadow-xs text-xs text-[#B91C1C] flex items-start gap-2"
+                >
+                    <svg class="w-4 h-4 shrink-0 text-[#DC2626] mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/>
+                    </svg>
+                    <span class="font-semibold leading-snug" x-text="alreadyRecordedWarning"></span>
+                </div>
+
                 {{-- Viewfinder Kamera --}}
                 <div class="relative w-full h-[200px] bg-[#0B1120] overflow-hidden flex flex-col items-center justify-center border border-[#1E293B] rounded-2xl shadow-xs">
 
@@ -393,7 +407,7 @@
                                 </button>
                                 <button
                                     type="button"
-                                    @click="document.getElementById('gallery_upload_input').click()"
+                                    @click="openGalleryUpload()"
                                     class="px-3.5 py-2.5 bg-[#1E293B] hover:bg-[#334155] text-white border border-[#475569] text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm transition-transform active:scale-95"
                                 >
                                     <svg class="w-4 h-4 text-[#94A3B8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
@@ -410,7 +424,7 @@
                                 </div>
                                 <button
                                     type="button"
-                                    @click="document.getElementById('gallery_upload_input').click()"
+                                    @click="openGalleryUpload()"
                                     class="mx-auto px-3.5 py-2 bg-[#1E293B] hover:bg-[#334155] text-white border border-[#475569] text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm transition-transform active:scale-95"
                                 >
                                     <svg class="w-4 h-4 text-[#94A3B8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
@@ -591,6 +605,21 @@
             angkaMeter: initialUnitData?.angka_sekarang ? initialUnitData.angka_sekarang.toString() : '',
             pemakaian: 0,
             isSubmitting: false,
+            alreadyRecordedWarning: '',
+
+            get isUnitAlreadyRecorded() {
+                const status = this.selectedUnit?.status;
+                return status === 'valid' || status === 'ter_flag';
+            },
+
+            showAlreadyRecordedWarning() {
+                const unitCode = this.selectedUnit?.nomor_rumah || '';
+                const unitOwner = this.selectedUnit?.nama_pemilik ? ` (${this.selectedUnit.nama_pemilik})` : '';
+                this.alreadyRecordedWarning = `Unit ${unitCode}${unitOwner} sudah tercatat pada bulan ini dan tidak dapat difoto atau diunggah ulang.`;
+                this.$nextTick(() => {
+                    document.getElementById('already_recorded_alert')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                });
+            },
 
             // GPS
             latitude: '',
@@ -766,6 +795,7 @@
                 this.ocrDone = false;
                 this.ocrSuggestedDigits = null;
                 this.ocrMessage = '';
+                this.alreadyRecordedWarning = '';
                 this.stopLiveCamera();
                 this.evaluateLocation(this.latitude, this.longitude);
                 this.hitungPemakaian();
@@ -807,10 +837,15 @@
 
             // WebRTC Live Camera
             async startLiveCamera() {
+                if (this.isUnitAlreadyRecorded) {
+                    this.showAlreadyRecordedWarning();
+                    return;
+                }
                 if (!this.isGpsValid) {
                     this.checkGpsLocation();
                     return;
                 }
+                this.alreadyRecordedWarning = '';
                 this.photoPreview = null;
                 this.ocrDone = false;
 
@@ -960,7 +995,21 @@
                 this.handleImageFileSelected(e);
             },
 
+            openGalleryUpload() {
+                if (this.isUnitAlreadyRecorded) {
+                    this.showAlreadyRecordedWarning();
+                    return;
+                }
+                this.alreadyRecordedWarning = '';
+                document.getElementById('gallery_upload_input')?.click();
+            },
+
             retakeCamera() {
+                if (this.isUnitAlreadyRecorded) {
+                    this.showAlreadyRecordedWarning();
+                    return;
+                }
+                this.alreadyRecordedWarning = '';
                 this.stopLiveCamera();
                 if (this.photoPreview && this.photoPreview.startsWith('blob:')) {
                     URL.revokeObjectURL(this.photoPreview);
@@ -1022,6 +1071,9 @@
                     }
                 } catch (err) {
                     console.warn('OCR error:', err);
+                    this.ocrSuggestedDigits = null;
+                    this.confidenceScore = 0;
+                    this.ocrMessage = 'OCR gagal membaca angka, silakan input manual';
                 } finally {
                     this.isOcrProcessing = false;
                     this.ocrDone = true;
@@ -1029,6 +1081,10 @@
             },
 
             submitForm(formEl) {
+                if (this.isUnitAlreadyRecorded) {
+                    this.showAlreadyRecordedWarning();
+                    return;
+                }
                 this.isSubmitting = true;
                 formEl.submit();
             }

@@ -8,7 +8,9 @@ use App\Models\UnitHunian;
 use App\Models\User;
 use App\Services\BisnisDigital\OcrMeterService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -197,5 +199,123 @@ class PetugasLowConfidenceOcrTest extends TestCase
         $this->assertEquals('ter_flag', $bacaan->status_verifikasi);
         $this->assertEquals(0.0, (float) $bacaan->confidence_score);
         $this->assertStringContainsString('Confidence 0%', (string) $bacaan->catatan_anomali);
+    }
+
+    public function test_ocr_rotates_across_three_gemini_api_keys_when_primary_keys_hit_rate_limit(): void
+    {
+        Cache::flush();
+        config()->set('services.gemini.api_key', 'key-satu');
+        config()->set('services.gemini.api_key_2', 'key-dua');
+        config()->set('services.gemini.api_key_3', 'key-tiga');
+        config()->set('services.gemini.api_keys', null);
+        config()->set('services.gemini.model', 'gemini-3.5-flash-lite');
+        config()->set('services.gemini.fallback_model', 'gemini-3.5-flash');
+        config()->set('services.google_vision.api_key', '');
+
+        Http::fake(function ($request) {
+            $url = $request->url();
+
+            if (str_contains($url, 'key=key-satu')) {
+                return Http::response(['error' => ['message' => 'Resource exhausted']], 429);
+            }
+
+            if (str_contains($url, 'key=key-dua')) {
+                return Http::response(['error' => ['message' => 'Service unavailable']], 503);
+            }
+
+            if (str_contains($url, 'key=key-tiga')) {
+                return Http::response([
+                    'candidates' => [
+                        [
+                            'content' => [
+                                'parts' => [
+                                    ['text' => '{"digits":2150,"confidence":96,"raw_text":"2150"}'],
+                                ],
+                            ],
+                        ],
+                    ],
+                ], 200);
+            }
+
+            return Http::response([], 500);
+        });
+
+        $service = new OcrMeterService;
+        $result = $service->extractMeterFromImage(base64_encode('fake-jpg-binary'), true);
+
+        $this->assertTrue($service->hasActiveAiKey());
+        $this->assertSame('Gemini AI Vision', $service->getActiveAiProvider());
+        $this->assertSame(['key-satu', 'key-dua', 'key-tiga'], $service->getGeminiApiKeys());
+        $this->assertTrue($result['success']);
+        $this->assertSame(2150, $result['suggested_digits']);
+        $this->assertSame(96.0, $result['confidence_score']);
+        $this->assertSame('gemini', $result['provider']);
+
+        Http::assertSentCount(3);
+
+        // Panggilan ke-2 selama cooldown harus melewati key-satu (429) dan langsung coba key-dua -> key-tiga (total +2 request)
+        $secondResult = $service->extractMeterFromImage(base64_encode('fake-jpg-binary-2'), true);
+        $this->assertTrue($secondResult['success']);
+        $this->assertSame(2150, $secondResult['suggested_digits']);
+        Http::assertSentCount(5);
+    }
+
+    public function test_ocr_returns_friendly_message_when_all_gemini_keys_hit_quota_limit(): void
+    {
+        Cache::flush();
+        config()->set('services.gemini.api_key', 'limit-1');
+        config()->set('services.gemini.api_key_2', 'limit-2');
+        config()->set('services.gemini.api_key_3', 'limit-3');
+        config()->set('services.gemini.api_keys', null);
+        config()->set('services.gemini.model', 'gemini-3.5-flash-lite');
+        config()->set('services.gemini.fallback_model', 'gemini-3.5-flash');
+        config()->set('services.google_vision.api_key', '');
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'error' => ['message' => 'Quota exceeded'],
+            ], 429),
+        ]);
+
+        $service = new OcrMeterService;
+        $result = $service->extractMeterFromImage(base64_encode('fake-jpg-binary'), true);
+
+        $this->assertFalse($result['success']);
+        $this->assertNull($result['suggested_digits']);
+        $this->assertSame(0.0, $result['confidence_score']);
+        $this->assertStringContainsString('Kuota AI OCR sedang penuh', $result['message']);
+        Http::assertSentCount(6);
+    }
+
+    public function test_ocr_supports_comma_separated_keys_and_stops_early_on_unreadable_photo(): void
+    {
+        Cache::flush();
+        config()->set('services.gemini.api_key', '');
+        config()->set('services.gemini.api_key_2', '');
+        config()->set('services.gemini.api_key_3', '');
+        config()->set('services.gemini.api_keys', 'key-a, key-b, key-c, key-a');
+        config()->set('services.google_vision.api_key', '');
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [
+                    [
+                        'content' => [
+                            'parts' => [
+                                ['text' => '{"digits":null,"confidence":0,"raw_text":""}'],
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $service = new OcrMeterService;
+        $result = $service->extractMeterFromImage(base64_encode('unreadable-photo'), true);
+
+        $this->assertSame(['key-a', 'key-b', 'key-c'], $service->getGeminiApiKeys());
+        $this->assertFalse($result['success']);
+        $this->assertNull($result['suggested_digits']);
+        Http::assertSentCount(1);
     }
 }

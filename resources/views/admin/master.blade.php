@@ -14,6 +14,7 @@
     addPetugasModal: false,
     editPetugasModal: false,
     togglePetugasModal: false,
+    cleanupPhotoModal: false,
     addBlokModal: false,
     unitData: { id: '', nomor_rumah: '', blok_id: '', nama_pemilik: '', nomor_wa: '', status_huni: 'Dihuni' },
     tarifData: { id: '', blok_konsumsi: '', batas_bawah: 0, batas_atas: '', tarif_per_m3: 0 },
@@ -113,6 +114,27 @@
             </div>
             <span class="text-[11px] text-[#059669] font-medium mt-1 block">Pencatatan OCR Siaga</span>
         </div>
+    </div>
+
+    {{-- ==================== PEMELIHARAAN ARSIP FOTO METERAN (RETENSI 6 BULAN) ==================== --}}
+    @php
+        $photoSummary = $photoArchiveSummary ?? ['retention_months' => 6, 'eligible_count' => 0, 'cutoff_label' => '-'];
+    @endphp
+    <div class="bg-white rounded-xl border border-[#CBD5E1] px-5 py-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="min-w-0">
+            <span class="text-xs font-bold text-[#0F172A] block">Pemeliharaan Arsip Foto Meteran</span>
+            <p class="text-[11px] text-[#64748B] mt-0.5 leading-snug">
+                Otomatis berjalan tiap awal bulan (retensi {{ $photoSummary['retention_months'] }} bulan) untuk bacaan berstatus <strong>Valid</strong> &amp; <strong>Lunas</strong> sebelum {{ $photoSummary['cutoff_label'] }}. Foto unit menunggak, ter-flag, dan data historis awal tetap aman.@if($photoSummary['eligible_count'] > 0) <strong class="text-[#0F172A]">{{ $photoSummary['eligible_count'] }} arsip siap dibersihkan.</strong>@endif
+            </p>
+        </div>
+
+        <button
+            type="button"
+            @click="cleanupPhotoModal = true"
+            class="px-3.5 py-2 rounded-xl border text-xs font-bold transition-colors shrink-0 cursor-pointer {{ $photoSummary['eligible_count'] > 0 ? 'bg-[#0F172A] hover:bg-[#1E293B] text-white border-[#0F172A] shadow-xs' : 'bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] border-[#CBD5E1]' }}"
+        >
+            Bersihkan Arsip Foto
+        </button>
     </div>
 
     {{-- ==================== TAB NAVIGATION (UNDERLINE TABS BERSIH) ==================== --}}
@@ -1169,6 +1191,47 @@
                             :class="togglePetugasTarget.isActive ? 'bg-[#DC2626] hover:bg-[#B91C1C]' : 'bg-[#16A34A] hover:bg-[#15803D]'"
                             class="w-full py-2.5 px-3 rounded-xl text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer"
                             x-text="togglePetugasTarget.isActive ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan'">
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    {{-- ==================== MODAL KONFIRMASI PEMBERSIHAN ARSIP FOTO ==================== --}}
+    <div x-show="cleanupPhotoModal"
+         @keydown.escape.window="cleanupPhotoModal = false"
+         class="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-[#0F172A]/60"
+         style="display: none;"
+         x-transition:enter="transition ease-out duration-150"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-100"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0">
+        <div class="bg-white rounded-2xl border border-[#CBD5E1] shadow-xl max-w-sm w-full p-5 sm:p-6 space-y-4" @click.away="cleanupPhotoModal = false">
+            <div>
+                <h3 class="text-sm font-bold text-[#0F172A]">Bersihkan arsip foto lama?</h3>
+                <p class="text-xs text-[#64748B] mt-1 leading-relaxed">
+                    @if($photoSummary['eligible_count'] > 0)
+                        Sebanyak <strong class="text-[#0F172A]">{{ $photoSummary['eligible_count'] }} berkas foto</strong> dari periode lebih dari {{ $photoSummary['retention_months'] }} bulan (status <strong>Valid</strong> &amp; <strong>Lunas</strong>) akan dihapus dari penyimpanan. Angka meteran dan data tagihan tetap utuh.
+                    @else
+                        Saat ini belum ada foto arsip (> {{ $photoSummary['retention_months'] }} bulan, Valid &amp; Lunas) yang perlu dibersihkan. Foto aktif, unit menunggak, dan data historis awal tidak akan disentuh.
+                    @endif
+                </p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-[#F1F5F9]">
+                <button type="button"
+                        @click="cleanupPhotoModal = false"
+                        class="w-full py-2.5 px-3 rounded-xl border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-[#334155] font-semibold text-xs transition-colors cursor-pointer">
+                    Batal
+                </button>
+                <form action="{{ route('admin.master.cleanup-photos') }}" method="POST" class="m-0">
+                    @csrf
+                    <input type="hidden" name="tab" value="{{ $activeTab }}">
+                    <button type="submit"
+                            class="w-full py-2.5 px-3 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer">
+                        Ya, Bersihkan
                     </button>
                 </form>
             </div>
