@@ -60,7 +60,7 @@
 <body class="bg-[#E2E8F0] font-sans text-[#0F172A] antialiased min-h-screen flex justify-center petugas-app">
 
     {{-- ==================== CONTAINER MOBILE WEB APP (MAX 430PX) ==================== --}}
-    <div class="w-full max-w-[430px] min-h-screen bg-[#F1F5F9] flex flex-col border-x border-[#CBD5E1] shadow-sm pb-8" x-data="pindaiMeterApp()">
+    <div class="w-full max-w-[430px] min-h-screen bg-[#F1F5F9] flex flex-col border-x border-[#CBD5E1] shadow-sm pb-8 overflow-x-clip" x-data="pindaiMeterApp()">
 
         @include('petugas.partials.topbar', ['title' => 'Pindai Meter', 'active' => 'pindai'])
 
@@ -85,77 +85,88 @@
                 </div>
             </div>
 
-            {{-- ==================== 2. KARTU PROGRES BLOK & FILTER CEPAT ==================== --}}
+            {{-- ==================== 2. KARTU BLOK & FILTER CEPAT ==================== --}}
             <div class="bg-white border border-[#CBD5E1] rounded-2xl p-3 shadow-xs space-y-2.5">
                 <div class="flex items-center justify-between text-xs">
-                    <div>
-                        <span class="font-extrabold text-[#0F172A] text-sm">{{ $activeBlok?->nama_blok ?? 'Blok A' }}</span>
-                        <span class="text-[11px] text-[#64748B] ml-1.5 font-medium">
-                            {{ $activeBlokStat['tercatat'] }} dari {{ $activeBlokStat['total'] }} unit selesai
-                        </span>
-                    </div>
-                    <span class="font-mono font-bold text-xs px-2 py-0.5 rounded-md {{ $activeBlokStat['persen'] >= 100 ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-[#EFF6FF] text-[#1D4ED8]' }}">
-                        {{ $activeBlokStat['persen'] }}%
+                    <span class="font-extrabold text-[#0F172A] text-sm">{{ $activeBlok?->nama_blok ?? 'Blok A' }}</span>
+                    <span class="text-[11px] text-[#64748B] font-medium">
+                        {{ $activeBlokStat['tercatat'] }} dari {{ $activeBlokStat['total'] }} unit selesai
                     </span>
-                </div>
-
-                {{-- Progress Bar --}}
-                <div class="w-full h-2 bg-[#E2E8F0] rounded-full overflow-hidden">
-                    <div
-                        class="h-full rounded-full transition-all duration-500"
-                        style="width: {{ $activeBlokStat['persen'] }}%; background-color: {{ $activeBlokStat['persen'] >= 100 ? '#16A34A' : '#2563EB' }};"
-                    ></div>
                 </div>
 
                 {{-- Filter & Search Box --}}
                 <div class="pt-1 space-y-2">
-                    <div class="flex items-center gap-1.5 text-[11px]">
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
                         <button
                             type="button"
                             @click="filterStatus = 'all'; applyFilter()"
-                            class="px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer"
-                            :class="filterStatus === 'all' ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#64748B] hover:bg-[#E2E8F0]'"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer"
+                            :class="filterStatus === 'all' ? 'bg-[#0F172A] text-white' : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'"
                         >
-                            Semua ({{ $activeBlokStat['total'] }})
+                            <span>Semua</span>
+                            <span
+                                class="px-1.5 py-0.5 rounded text-[10px] font-mono leading-none"
+                                :class="filterStatus === 'all' ? 'bg-white/20 text-white' : 'bg-white text-[#0F172A]'"
+                            >{{ $activeBlokStat['total'] }}</span>
                         </button>
                         <button
                             type="button"
                             @click="filterStatus = 'belum'; applyFilter()"
-                            class="px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer"
-                            :class="filterStatus === 'belum' ? 'bg-[#2563EB] text-white' : 'bg-[#F1F5F9] text-[#64748B] hover:bg-[#E2E8F0]'"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer"
+                            :class="filterStatus === 'belum' ? 'bg-[#2563EB] text-white' : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'"
                         >
-                            Belum Dicatat ({{ $activeBlokStat['belum'] }})
+                            <span>Belum Dicatat</span>
+                            <span
+                                class="px-1.5 py-0.5 rounded text-[10px] font-mono leading-none"
+                                :class="filterStatus === 'belum' ? 'bg-white/20 text-white' : 'bg-white text-[#0F172A]'"
+                            >{{ $activeBlokStat['belum'] }}</span>
                         </button>
                         @if($activeBlokStat['ditolak'] > 0)
                         <button
                             type="button"
                             @click="filterStatus = 'ditolak'; applyFilter()"
-                            class="px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer bg-[#FEF2F2] text-[#DC2626] border border-[#FCA5A5]"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer"
+                            :class="filterStatus === 'ditolak' ? 'bg-[#DC2626] text-white' : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'"
                         >
-                            Ditolak ({{ $activeBlokStat['ditolak'] }})
+                            <span>Ditolak</span>
+                            <span
+                                class="px-1.5 py-0.5 rounded text-[10px] font-mono leading-none"
+                                :class="filterStatus === 'ditolak' ? 'bg-white/20 text-white' : 'bg-white text-[#0F172A]'"
+                            >{{ $activeBlokStat['ditolak'] }}</span>
                         </button>
                         @endif
                     </div>
 
-                    <div class="relative">
-                        <input
-                            type="text"
-                            x-model="searchQuery"
-                            @input.debounce.200ms="applyFilter()"
-                            placeholder="Cari nomor unit / nama warga..."
-                            class="w-full h-8 pl-8 pr-3 text-xs border border-[#CBD5E1] rounded-xl text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] bg-[#F8FAFC]"
-                        />
-                        <svg class="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
-                        </svg>
+                    <div class="flex items-center gap-2">
+                        <div class="relative flex-1 min-w-0">
+                            <input
+                                type="text"
+                                x-model="searchQuery"
+                                @input.debounce.200ms="applyFilter()"
+                                @keydown.enter.prevent="searchByUnit()"
+                                placeholder="Cari nomor unit (misal: A-05)..."
+                                class="w-full h-9 pl-8 pr-3 text-xs border border-[#CBD5E1] rounded-xl text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] bg-[#F8FAFC]"
+                            />
+                            <svg class="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+                            </svg>
+                        </div>
+                        <button
+                            type="button"
+                            @click="searchByUnit()"
+                            class="h-9 px-4 bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-semibold rounded-xl transition-colors shrink-0 cursor-pointer"
+                        >
+                            Cari
+                        </button>
                     </div>
                 </div>
 
                 {{-- Horizontal Unit Selector (Urut Nomor Rumah) --}}
                 <div class="pt-1">
-                    <p class="text-[10px] font-bold text-[#64748B] uppercase tracking-wider mb-1.5">
-                        Pilih Unit Rumah (<span x-text="filteredUnits.length"></span> unit):
-                    </p>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <p class="text-[10px] font-bold text-[#64748B] uppercase tracking-wider">Pilih Unit Rumah</p>
+                        <span class="text-[10px] font-mono font-semibold text-[#64748B]" x-text="filteredUnits.length + ' unit'"></span>
+                    </div>
                     <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
                         <template x-for="u in filteredUnits" :key="u.id">
                             <button
@@ -224,8 +235,9 @@
             <div class="bg-white border border-[#CBD5E1] rounded-2xl p-3.5 shadow-xs space-y-3">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-2">
-                            <span class="px-2.5 py-1 bg-[#0F172A] text-white font-mono font-extrabold text-sm rounded-lg" x-text="selectedUnit?.nomor_rumah ?? '—'"></span>
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="font-mono font-extrabold text-sm text-[#0F172A] shrink-0" x-text="selectedUnit?.nomor_rumah ?? '—'"></span>
+                            <span class="text-[#CBD5E1] shrink-0">•</span>
                             <h2 class="text-sm font-bold text-[#0F172A] truncate" x-text="selectedUnit?.nama_pemilik ?? 'Pilih Unit'"></h2>
                         </div>
                         <p class="text-[11px] text-[#64748B] mt-1">
@@ -236,19 +248,13 @@
 
                     <div class="text-right shrink-0">
                         <template x-if="selectedUnit?.status === 'valid' || selectedUnit?.status === 'ter_flag'">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#DCFCE7] text-[#15803D] text-[10px] font-bold border border-[#86EFAC]">
-                                Sudah Dicatat
-                            </span>
+                            <span class="text-[#15803D] text-[10px] font-bold">Sudah Dicatat</span>
                         </template>
                         <template x-if="selectedUnit?.status === 'ditolak'">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#FEF2F2] text-[#DC2626] text-[10px] font-bold border border-[#FCA5A5]">
-                                Perlu Foto Ulang
-                            </span>
+                            <span class="text-[#DC2626] text-[10px] font-bold">Perlu Foto Ulang</span>
                         </template>
                         <template x-if="selectedUnit?.status === 'belum_dicatat'">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F1F5F9] text-[#64748B] text-[10px] font-bold border border-[#CBD5E1]">
-                                Belum Dicatat
-                            </span>
+                            <span class="text-[#64748B] text-[10px] font-bold">Belum Dicatat</span>
                         </template>
                     </div>
                 </div>
@@ -273,35 +279,25 @@
                     }"
                 >
                     <div class="flex items-start justify-between gap-2">
-                        <div class="flex items-start gap-2 min-w-0">
-                            <span
-                                class="w-2 h-2 rounded-full shrink-0 mt-1.5"
+                        <div class="min-w-0">
+                            <p
+                                class="font-semibold text-[11px] leading-tight"
                                 :class="{
-                                    'bg-[#16A34A]': isGpsValid && !gpsUnverified,
-                                    'bg-[#D97706]': isGpsValid && gpsUnverified,
-                                    'bg-[#DC2626]': !isGpsValid
+                                    'text-[#15803D]': isGpsValid && !gpsUnverified,
+                                    'text-[#92400E]': isGpsValid && gpsUnverified,
+                                    'text-[#B91C1C]': !isGpsValid
                                 }"
-                            ></span>
-                            <div class="min-w-0">
-                                <p
-                                    class="font-semibold text-[11px] leading-tight"
-                                    :class="{
-                                        'text-[#15803D]': isGpsValid && !gpsUnverified,
-                                        'text-[#92400E]': isGpsValid && gpsUnverified,
-                                        'text-[#B91C1C]': !isGpsValid
-                                    }"
-                                    x-text="gpsTitle"
-                                ></p>
-                                <p
-                                    class="text-[11px] leading-snug mt-0.5"
-                                    :class="{
-                                        'text-[#166534]': isGpsValid && !gpsUnverified,
-                                        'text-[#92400E]': isGpsValid && gpsUnverified,
-                                        'text-[#B91C1C]': !isGpsValid
-                                    }"
-                                    x-text="gpsStatusMessage"
-                                ></p>
-                            </div>
+                                x-text="gpsTitle"
+                            ></p>
+                            <p
+                                class="text-[11px] leading-snug mt-0.5"
+                                :class="{
+                                    'text-[#166534]': isGpsValid && !gpsUnverified,
+                                    'text-[#92400E]': isGpsValid && gpsUnverified,
+                                    'text-[#B91C1C]': !isGpsValid
+                                }"
+                                x-text="gpsStatusMessage"
+                            ></p>
                         </div>
 
                         <button
@@ -386,7 +382,7 @@
                     {{-- Viewfinder Controls (Jika Belum Memotret) --}}
                     <div x-show="!cameraStreamActive && !photoPreview" class="text-center z-10 px-4">
                         <template x-if="isGpsValid">
-                            <div class="flex items-center justify-center gap-3">
+                            <div class="flex flex-wrap items-center justify-center gap-2.5">
                                 <button
                                     type="button"
                                     @click="startLiveCamera()"
@@ -437,7 +433,7 @@
 
                     {{-- Preview Foto + OCR --}}
                     <div x-show="photoPreview" class="absolute inset-0 z-10" style="display: none;">
-                        <img :src="photoPreview" alt="Foto Meter Air" class="w-full h-full object-cover">
+                        <img :src="photoPreview" x-on:error="photoPreview = null" alt="Foto Meter Air" class="w-full h-full object-cover">
                         <div x-show="isOcrProcessing" class="ocr-scan-line"></div>
                         <div class="absolute inset-0 bg-black/20"></div>
 
@@ -462,22 +458,21 @@
                         </div>
 
                         {{-- Hasil Deteksi OCR Saran --}}
-                        <div x-show="ocrDone" class="absolute bottom-2.5 left-2.5 right-2.5 z-30 bg-[#0F172A]/95 px-3 py-2 border border-[#334155] rounded-xl flex items-center justify-between gap-2 text-white">
-                            <div class="min-w-0">
-                                <p class="text-[10px] text-[#94A3B8] flex items-center gap-1">
-                                    <span class="inline-block w-1.5 h-1.5 rounded-full" :class="confidenceScore < 70 ? 'bg-amber-400' : 'bg-emerald-400'"></span>
-                                    <span>Hasil Pembacaan:</span>
-                                    <span x-show="ocrDone" class="font-semibold" :class="confidenceScore < 70 ? 'text-amber-400' : 'text-emerald-400'" x-text="'(' + Math.round(confidenceScore) + '%)'"></span>
-                                    <span x-show="ocrDone && confidenceScore < 70" class="text-amber-300 font-semibold">— Confidence Rendah</span>
-                                </p>
-                                <p class="text-sm font-bold font-mono text-[#60A5FA]" x-text="ocrSuggestedDigits !== null ? (ocrSuggestedDigits + ' m³') : (ocrMessage || 'OCR gagal membaca angka, silakan input manual')"></p>
+                        <div x-show="ocrDone" class="absolute bottom-2.5 left-2.5 right-2.5 z-30 bg-[#0F172A]/95 px-3 py-2.5 border border-[#334155] rounded-xl text-white">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="confidenceScore < 70 ? 'bg-amber-400' : 'bg-emerald-400'"></span>
+                                    <span class="text-[11px] text-[#94A3B8] font-medium whitespace-nowrap">Hasil Pembacaan</span>
+                                </div>
+                                <template x-if="ocrSuggestedDigits !== null">
+                                    <span
+                                        class="px-2 py-0.5 rounded-md text-[10px] font-semibold whitespace-nowrap shrink-0"
+                                        :class="confidenceScore < 70 ? 'bg-amber-500/15 text-amber-300 border border-amber-400/30' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'"
+                                        x-text="Math.round(confidenceScore) + '%' + (confidenceScore < 70 ? ' • Confidence Rendah' : ' • Akurat')"
+                                    ></span>
+                                </template>
                             </div>
-                            <template x-if="ocrSuggestedDigits !== null">
-                                <span class="px-2.5 py-1 bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-xs font-semibold rounded-lg flex items-center gap-1 shrink-0">
-                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                                    <span>Otomatis Terisi</span>
-                                </span>
-                            </template>
+                            <p class="text-sm font-bold font-mono text-[#60A5FA] mt-1 leading-tight" x-text="ocrSuggestedDigits !== null ? (ocrSuggestedDigits + ' m³') : (ocrMessage || 'OCR gagal membaca angka, silakan input manual')"></p>
                         </div>
                     </div>
                 </div>
@@ -749,19 +744,28 @@
                 const q = this.searchQuery.toLowerCase().trim();
                 if (q !== '') {
                     res = res.filter(u =>
-                        (u.nomor_rumah && u.nomor_rumah.toLowerCase().includes(q)) ||
-                        (u.nama_pemilik && u.nama_pemilik.toLowerCase().includes(q))
+                        u.nomor_rumah && u.nomor_rumah.toLowerCase().includes(q)
                     );
                 }
                 this.filteredUnits = res;
             },
 
+            searchByUnit() {
+                this.applyFilter();
+                if (this.searchQuery.trim() !== '' && this.filteredUnits.length > 0) {
+                    this.selectUnit(this.filteredUnits[0]);
+                }
+            },
+
             selectUnit(u) {
                 this.selectedUnit = u;
                 this.angkaMeter = u.angka_sekarang ? u.angka_sekarang.toString() : '';
-                this.photoPreview = u.foto_meter ? (u.foto_meter.startsWith('http') ? u.foto_meter : '/storage/' + u.foto_meter) : null;
+                this.photoPreview = u.foto_meter_url || null;
+                this.photoFile = null;
+                this.isOcrProcessing = false;
                 this.ocrDone = false;
                 this.ocrSuggestedDigits = null;
+                this.ocrMessage = '';
                 this.stopLiveCamera();
                 this.evaluateLocation(this.latitude, this.longitude);
                 this.hitungPemakaian();
@@ -846,7 +850,10 @@
                 const canvas = document.getElementById('camera_canvas');
                 if (!video || !canvas) return;
 
-                const maxDim = 640;
+                this.isOcrProcessing = true;
+                this.ocrDone = false;
+
+                const maxDim = 512;
                 let width = video.videoWidth || 640;
                 let height = video.videoHeight || 480;
                 if (width > maxDim || height > maxDim) {
@@ -879,7 +886,7 @@
                         } catch (e) {}
                         this.runOcrProcess();
                     }
-                }, 'image/jpeg', 0.55);
+                }, 'image/jpeg', 0.50);
 
                 this.stopLiveCamera();
             },
@@ -893,58 +900,59 @@
                 this.ocrDone = false;
                 this.stopLiveCamera();
 
-                const reader = new FileReader();
-                reader.onload = (evt) => {
-                    const img = new Image();
-                    img.onload = () => {
-                        const canvas = document.createElement('canvas');
-                        const maxDim = 640;
-                        let w = img.width;
-                        let h = img.height;
-                        if (w > maxDim || h > maxDim) {
-                            if (w > h) {
-                                h = Math.round((h * maxDim) / w);
-                                w = maxDim;
-                            } else {
-                                w = Math.round((w * maxDim) / h);
-                                h = maxDim;
-                            }
+                const objectUrl = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 512;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
                         }
-                        canvas.width = w;
-                        canvas.height = h;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, w, h);
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    URL.revokeObjectURL(objectUrl);
 
-                        canvas.toBlob((blob) => {
-                            if (blob) {
-                                if (this.photoPreview && this.photoPreview.startsWith('blob:')) {
-                                    URL.revokeObjectURL(this.photoPreview);
-                                }
-                                this.photoPreview = URL.createObjectURL(blob);
-                                const optimizedFile = new File([blob], file.name ? file.name.replace(/\.[^/.]+$/, '.jpg') : 'meter_upload.jpg', { type: 'image/jpeg' });
-                                this.photoFile = optimizedFile;
-                                try {
-                                    const dt = new DataTransfer();
-                                    dt.items.add(optimizedFile);
-                                    document.getElementById('foto_meter_hidden').files = dt.files;
-                                } catch (err) {}
-                                this.runOcrProcess();
+                    canvas.toBlob((blob) => {
+                        if (blob) {
+                            if (this.photoPreview && this.photoPreview.startsWith('blob:')) {
+                                URL.revokeObjectURL(this.photoPreview);
                             }
-                        }, 'image/jpeg', 0.55);
-                    };
-                    img.onerror = () => {
-                        this.photoFile = file;
-                        this.photoPreview = evt.target.result;
-                        try {
-                            const dt = new DataTransfer();
-                            dt.items.add(file);
-                            document.getElementById('foto_meter_hidden').files = dt.files;
-                        } catch (err) {}
-                        this.runOcrProcess();
-                    };
-                    img.src = evt.target.result;
+                            this.photoPreview = URL.createObjectURL(blob);
+                            const optimizedFile = new File([blob], file.name ? file.name.replace(/\.[^/.]+$/, '.jpg') : 'meter_upload.jpg', { type: 'image/jpeg' });
+                            this.photoFile = optimizedFile;
+                            try {
+                                const dt = new DataTransfer();
+                                dt.items.add(optimizedFile);
+                                document.getElementById('foto_meter_hidden').files = dt.files;
+                            } catch (err) {}
+                            this.runOcrProcess();
+                        }
+                    }, 'image/jpeg', 0.50);
                 };
-                reader.readAsDataURL(file);
+                img.onerror = () => {
+                    if (this.photoPreview && this.photoPreview.startsWith('blob:')) {
+                        URL.revokeObjectURL(this.photoPreview);
+                    }
+                    this.photoFile = file;
+                    this.photoPreview = objectUrl;
+                    try {
+                        const dt = new DataTransfer();
+                        dt.items.add(file);
+                        document.getElementById('foto_meter_hidden').files = dt.files;
+                    } catch (err) {}
+                    this.runOcrProcess();
+                };
+                img.src = objectUrl;
                 e.target.value = '';
             },
 
@@ -953,14 +961,20 @@
             },
 
             retakeCamera() {
+                this.stopLiveCamera();
                 if (this.photoPreview && this.photoPreview.startsWith('blob:')) {
                     URL.revokeObjectURL(this.photoPreview);
                 }
                 this.photoPreview = null;
                 this.photoFile = null;
+                this.isOcrProcessing = false;
                 this.ocrDone = false;
                 this.ocrSuggestedDigits = null;
-                this.startLiveCamera();
+                this.ocrMessage = '';
+                const hiddenInput = document.getElementById('foto_meter_hidden');
+                if (hiddenInput) {
+                    hiddenInput.value = '';
+                }
             },
 
             async runOcrProcess() {

@@ -367,7 +367,7 @@
                             x-transition:leave="transition ease-in duration-100"
                             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
                             x-transition:leave-end="opacity-0 translate-y-1 scale-95"
-                            class="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-lg border border-[#CBD5E1] shadow-lg z-50 overflow-hidden"
+                            class="absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] sm:w-96 bg-white rounded-lg border border-[#CBD5E1] shadow-lg z-50 overflow-hidden"
                             style="display: none;"
                         >
                             <div class="px-4 py-3 border-b border-[#CBD5E1] flex items-center justify-between bg-[#F8FAFC]">

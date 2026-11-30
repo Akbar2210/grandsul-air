@@ -20,7 +20,7 @@
 </head>
 <body class="bg-[#E2E8F0] text-[#0F172A] antialiased min-h-screen flex justify-center petugas-app">
 
-    <div class="w-full max-w-[430px] min-h-screen bg-[#F1F5F9] flex flex-col border-x border-[#CBD5E1]">
+    <div class="w-full max-w-[430px] min-h-screen bg-[#F1F5F9] flex flex-col border-x border-[#CBD5E1] overflow-x-clip">
 
         @include('petugas.partials.topbar', ['title' => 'Riwayat Pencatatan', 'active' => 'riwayat'])
 

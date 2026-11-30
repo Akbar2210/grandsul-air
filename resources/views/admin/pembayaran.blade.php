@@ -16,12 +16,36 @@
     font-family: 'OCR A Std', 'OCR A Extended', 'OCR-A', monospace !important;
 }
 </style>
+@php
+    $formatBillCode = function ($bill): string {
+        if (! $bill) {
+            return '—';
+        }
+        $ym = preg_match('/^\d{4}-\d{2}$/', (string) $bill->priode) === 1
+            ? substr((string) $bill->priode, 2, 2).substr((string) $bill->priode, 5, 2)
+            : now()->format('ym');
+
+        return $bill->kode_tagihan ?? ('TGH-'.$ym.'-'.str_pad((string) $bill->id, 4, '0', STR_PAD_LEFT));
+    };
+
+    $formatBillPeriode = function ($bill): string {
+        if (! $bill) {
+            return '—';
+        }
+        if (preg_match('/^\d{4}-\d{2}$/', (string) $bill->priode) === 1) {
+            return \Carbon\Carbon::createFromFormat('Y-m', (string) $bill->priode)->translatedFormat('M Y');
+        }
+
+        return (string) ($bill->priode ?: '—');
+    };
+@endphp
 <div class="space-y-5" x-data="{
     selectedTagihanId: '{{ $selectedTagihan?->id ?? '' }}',
     currentUnit: '{{ $selectedTagihan?->unit->nomor_rumah ?? '—' }}',
     currentWarga: '{{ addslashes($selectedTagihan?->unit->nama_pemilik ?? 'Pilih salah satu tagihan') }}',
     currentBlok: '{{ addslashes($selectedTagihan?->unit->blok->nama_blok ?? '—') }}',
-    currentKode: '{{ $selectedTagihan ? ('TGH-2611-' . str_pad($selectedTagihan->id, 4, '0', STR_PAD_LEFT)) : '—' }}',
+    currentKode: '{{ $formatBillCode($selectedTagihan) }}',
+    currentPeriode: '{{ $formatBillPeriode($selectedTagihan) }}',
     currentTotal: {{ (float) ($selectedTagihan?->total_tagihan ?? 0) }},
     currentVol: {{ (float) ($selectedTagihan?->volume_pemakaian ?? 0) }},
     jumlahBayar: {{ (float) ($selectedTagihan?->total_tagihan ?? 0) }},
@@ -37,6 +61,7 @@
         this.currentTotal = Number(b.total);
         this.currentVol = Number(b.vol);
         this.currentKode = b.kode;
+        this.currentPeriode = b.periode || '—';
         this.jumlahBayar = Number(b.total);
         this.cekStatus();
 
@@ -191,7 +216,9 @@
                     {{-- BAGIAN BAWAH: KODE TAGIHAN & TOTAL KEWAJIBAN --}}
                     <div class="absolute bottom-2.5 left-8 right-8 z-10 flex justify-between items-end font-mono">
                         <div>
-                            <span class="text-[10px] font-bold text-[#0F172A] uppercase tracking-wider block">KODE TAGIHAN</span>
+                            <span class="text-[10px] font-bold text-[#0F172A] uppercase tracking-wider block">
+                                KODE TAGIHAN <span class="text-[#64748B]" x-text="currentPeriode && currentPeriode !== '—' ? ('• ' + currentPeriode) : ''"></span>
+                            </span>
                             <span class="text-sm font-extrabold text-[#0F172A] tracking-wider block mt-0.5" x-text="currentKode"></span>
                         </div>
                         <div class="text-right">
@@ -296,18 +323,24 @@
                     </thead>
                     <tbody class="divide-y divide-[#F1F5F9]">
                         @forelse($unpaidBills as $b)
+                        @php
+                            $billPeriode = $formatBillPeriode($b);
+                            $isTunggakanLama = preg_match('/^\d{4}-\d{2}$/', (string) $b->priode) === 1 && $b->priode < now()->format('Y-m');
+                            $billPayload = [
+                                'id' => (string) $b->id,
+                                'unit' => $b->unit->nomor_rumah,
+                                'warga' => $b->unit->nama_pemilik,
+                                'blok' => $b->unit->blok->nama_blok ?? 'Blok',
+                                'total' => (float) $b->total_tagihan,
+                                'vol' => (float) $b->volume_pemakaian,
+                                'kode' => $formatBillCode($b),
+                                'periode' => $billPeriode,
+                            ];
+                        @endphp
                         <tr class="transition-colors cursor-pointer select-none"
                             :class="selectedTagihanId == '{{ $b->id }}' ? 'bg-[#F8FAFC]' : 'hover:bg-[#F8FAFC]'"
                             x-show="matchesSearch('{{ strtolower($b->unit->nomor_rumah) }}', '{{ strtolower(addslashes($b->unit->nama_pemilik)) }}')"
-                            @click="pickBill({
-                                id: '{{ $b->id }}',
-                                unit: '{{ $b->unit->nomor_rumah }}',
-                                warga: '{{ addslashes($b->unit->nama_pemilik) }}',
-                                blok: '{{ addslashes($b->unit->blok->nama_blok ?? 'Blok') }}',
-                                total: {{ (float) $b->total_tagihan }},
-                                vol: {{ (float) $b->volume_pemakaian }},
-                                kode: 'TGH-2611-{{ str_pad($b->id, 4, '0', STR_PAD_LEFT) }}'
-                            })">
+                            @click="pickBill({{ Js::from($billPayload) }})">
                             <td class="py-3.5 px-4 whitespace-nowrap">
                                 <span class="font-mono font-bold text-xs text-[#0F172A] tabular-nums">
                                     {{ $b->unit->nomor_rumah }}
@@ -315,7 +348,10 @@
                             </td>
                             <td class="py-3.5 px-3">
                                 <span class="font-bold text-[#0F172A] block">{{ $b->unit->nama_pemilik }}</span>
-                                <span class="text-[10px] text-[#64748B]">{{ $b->unit->blok->nama_blok ?? 'Blok' }}</span>
+                                <span class="text-[10px] text-[#64748B] block">
+                                    {{ $b->unit->blok->nama_blok ?? 'Blok' }} •
+                                    <span class="{{ $isTunggakanLama ? 'font-bold text-[#DC2626]' : 'font-semibold text-[#0F172A]' }}">{{ $billPeriode }}</span>
+                                </span>
                             </td>
                             <td class="py-3.5 px-3 text-right font-mono font-semibold text-[#64748B] whitespace-nowrap tabular-nums">
                                 {{ $b->volume_pemakaian }} m³
@@ -325,15 +361,7 @@
                             </td>
                             <td class="py-3.5 px-4 text-right whitespace-nowrap">
                                 <a href="{{ route('admin.pembayaran', ['tagihan_id' => $b->id]) }}"
-                                   @click.stop.prevent="pickBill({
-                                       id: '{{ $b->id }}',
-                                       unit: '{{ $b->unit->nomor_rumah }}',
-                                       warga: '{{ addslashes($b->unit->nama_pemilik) }}',
-                                       blok: '{{ addslashes($b->unit->blok->nama_blok ?? 'Blok') }}',
-                                       total: {{ (float) $b->total_tagihan }},
-                                       vol: {{ (float) $b->volume_pemakaian }},
-                                       kode: 'TGH-2611-{{ str_pad($b->id, 4, '0', STR_PAD_LEFT) }}'
-                                   })"
+                                   @click.stop.prevent="pickBill({{ Js::from($billPayload) }})"
                                    :class="selectedTagihanId == '{{ $b->id }}' ? 'bg-white border-2 border-[#0F172A] text-[#0F172A] font-normal shadow-xs' : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white border-2 border-transparent'"
                                    class="inline-flex items-center justify-center px-3 py-1 rounded-lg font-normal text-[11px] transition-all cursor-pointer whitespace-nowrap">
                                     Pilih

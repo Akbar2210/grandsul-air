@@ -30,7 +30,7 @@
         };
     @endphp
 
-    <div class="w-full max-w-[430px] min-h-screen bg-[#F1F5F9] flex flex-col border-x border-[#CBD5E1]">
+    <div class="w-full max-w-[430px] min-h-screen bg-[#F1F5F9] flex flex-col border-x border-[#CBD5E1] overflow-x-clip">
 
         @include('petugas.partials.topbar', ['title' => 'Detail Pencatatan', 'active' => 'riwayat'])
 

@@ -20,20 +20,14 @@
 @section('content')
 <div class="space-y-5">
 
-    {{-- ==================== FILTER BAR (PERIODE, BLOK, & PENCARIAN) ==================== --}}
-    <div class="bg-white rounded-xl border border-[#CBD5E1] p-4 sm:p-5 shadow-sm">
-        <form method="GET" action="{{ route('admin.tagihan') }}" class="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-end">
-            <div class="sm:col-span-3">
-                <label class="text-xs font-bold text-[#0F172A] block mb-1">Periode Penagihan</label>
-                <select name="periode" onchange="this.form.submit()" class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] bg-white shadow-xs">
-                    <option value="" {{ ($selectedPeriode ?? '') === '' ? 'selected' : '' }}>Semua Periode</option>
-                    @foreach($periodeOptions as $ym => $label)
-                        <option value="{{ $ym }}" {{ ($selectedPeriode ?? '') === $ym ? 'selected' : '' }}>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
+    {{-- ==================== FILTER BAR (BLOK & PENCARIAN) ==================== --}}
+    <div class="bg-white rounded-xl border border-[#CBD5E1] p-4 sm:p-5 shadow-sm space-y-3.5">
+        <div class="pb-2.5 border-b border-[#F1F5F9]">
+            <h3 class="text-sm font-bold text-[#0F172A]">Periode {{ $periodeStr }}</h3>
+        </div>
 
-            <div class="sm:col-span-3">
+        <form method="GET" action="{{ route('admin.tagihan') }}" class="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-end">
+            <div class="sm:col-span-4">
                 <label class="text-xs font-bold text-[#0F172A] block mb-1">Blok Hunian</label>
                 <select name="blok" onchange="this.form.submit()" class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] bg-white shadow-xs">
                     <option value="">Semua blok</option>
@@ -43,7 +37,7 @@
                 </select>
             </div>
 
-            <div class="sm:col-span-4">
+            <div class="sm:col-span-6">
                 <label class="text-xs font-bold text-[#0F172A] block mb-1">Cari Unit / Pemilik</label>
                 <div class="flex gap-2">
                     <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Contoh: A-05 atau Nur Hidayah"

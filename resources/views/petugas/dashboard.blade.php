@@ -32,7 +32,7 @@
 
 <body class="bg-[#E2E8F0] text-[#0F172A] antialiased min-h-screen flex justify-center petugas-app">
 
-    <div class="w-full max-w-[430px] min-h-screen bg-[#F1F5F9] flex flex-col border-x border-[#CBD5E1]">
+    <div class="w-full max-w-[430px] min-h-screen bg-[#F1F5F9] flex flex-col border-x border-[#CBD5E1] overflow-x-clip">
 
         @include('petugas.partials.topbar', ['title' => 'Daftar Unit', 'active' => 'dashboard'])
 
@@ -53,7 +53,7 @@
                 </div>
 
                 {{-- Kolom Statistik Interaktif --}}
-                <div class="grid grid-cols-3 border-t border-[#CBD5E1] text-center bg-[#FAFCFF]/50 divide-x divide-[#CBD5E1]">
+                <div class="grid grid-cols-3 border-t border-[#CBD5E1] text-center bg-[#FAFCFF]/50">
                     <a href="{{ route('petugas.dashboard', ['blok_id' => $selectedBlokId, 'status' => 'all', 'search' => request('search')]) }}"
                        class="py-2.5 transition-colors {{ $filterStatus === 'all' ? 'bg-[#EFF6FF]' : 'hover:bg-[#F1F5F9]' }}">
                         <span class="text-[10px] text-[#64748B] block">Total unit</span>
@@ -73,8 +73,7 @@
 
                 @if(isset($totalDitolak) && $totalDitolak > 0)
                 <div class="border-t border-[#FEE2E2] bg-[#FEF2F2] px-4 py-1.5 flex items-center justify-between text-xs">
-                    <span class="text-[#DC2626] font-medium text-[11px] flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-[#DC2626] animate-pulse"></span>
+                    <span class="text-[#DC2626] font-medium text-[11px]">
                         Ada {{ $totalDitolak }} unit ditolak admin (perlu foto ulang)
                     </span>
                     <a href="{{ route('petugas.dashboard', ['blok_id' => $selectedBlokId, 'status' => 'ditolak']) }}"

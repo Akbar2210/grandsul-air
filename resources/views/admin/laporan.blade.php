@@ -29,24 +29,24 @@
         .print-only {
             display: block !important;
             font-family: Arial, Helvetica, sans-serif;
-            color: #0F172A;
+            color: #000000;
             font-size: 9.5px;
             line-height: 1.35;
         }
         .print-only .header-box {
-            border-bottom: 2.5px solid #0F172A;
+            border-bottom: 2px solid #000000;
             padding-bottom: 8px;
             margin-bottom: 10px;
         }
         .print-only .header-title {
             font-size: 15px;
             font-weight: bold;
-            color: #0F172A;
+            color: #000000;
             margin: 0;
         }
         .print-only .header-sub {
             font-size: 9.5px;
-            color: #475569;
+            color: #000000;
             margin: 3px 0 0 0;
         }
         .print-only .meta-table {
@@ -54,6 +54,7 @@
             border-collapse: collapse;
             margin-bottom: 10px;
             font-size: 9.5px;
+            color: #000000;
         }
         .print-only .meta-table td {
             padding: 2px 0;
@@ -65,15 +66,15 @@
             margin: 0 -6px 12px -6px;
         }
         .print-only .summary-card {
-            border: 1px solid #CBD5E1;
-            background: #F8FAFC;
+            border: 1px solid #000000;
+            background: #FFFFFF;
             padding: 8px 10px;
             vertical-align: top;
         }
         .print-only .summary-label {
             font-size: 8px;
             font-weight: bold;
-            color: #475569;
+            color: #000000;
             text-transform: uppercase;
             margin: 0 0 3px 0;
         }
@@ -81,61 +82,64 @@
             font-size: 12.5px;
             font-weight: bold;
             font-family: monospace;
-            color: #0F172A;
+            color: #000000;
             margin: 0;
         }
-        .print-only .summary-value.paid { color: #059669; }
-        .print-only .summary-value.unpaid { color: #DC2626; }
+        .print-only .summary-value.paid { color: #000000; }
+        .print-only .summary-value.unpaid { color: #000000; }
         .print-only .summary-foot {
             font-size: 8px;
-            color: #64748B;
+            color: #000000;
             margin: 3px 0 0 0;
         }
         .print-only .section-heading {
             font-size: 10px;
             font-weight: bold;
-            color: #0F172A;
+            color: #000000;
             margin: 0 0 5px 0;
         }
         .print-only .data-table {
             width: 100%;
             border-collapse: collapse;
             font-size: 8.8px;
+            color: #000000;
         }
         .print-only .data-table th {
-            background: #0F172A !important;
+            background: #000000 !important;
             color: #FFFFFF !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
             font-weight: bold;
             text-transform: uppercase;
             padding: 5px;
-            border: 1px solid #0F172A;
+            border: 1px solid #000000;
         }
         .print-only .data-table td {
             padding: 4.5px 5px;
-            border: 1px solid #CBD5E1;
+            border: 1px solid #000000;
+            color: #000000;
         }
         .print-only .data-table tfoot td {
-            background: #E2E8F0 !important;
+            background: #F2F2F2 !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
             font-weight: bold;
-            border-top: 2px solid #0F172A;
+            border-top: 2px solid #000000;
             padding: 5px;
+            color: #000000;
         }
         .print-only .text-left { text-align: left; }
         .print-only .text-center { text-align: center; }
         .print-only .text-right { text-align: right; }
         .print-only .mono { font-family: monospace; }
-        .print-only .text-paid { color: #059669; font-weight: bold; }
-        .print-only .text-unpaid { color: #DC2626; font-weight: bold; }
+        .print-only .text-paid { color: #000000; font-weight: bold; }
+        .print-only .text-unpaid { color: #000000; font-weight: bold; }
         .print-only .footer {
             margin-top: 12px;
             padding-top: 6px;
-            border-top: 1px solid #CBD5E1;
+            border-top: 1px solid #000000;
             font-size: 8.5px;
-            color: #64748B;
+            color: #000000;
         }
     }
 </style>

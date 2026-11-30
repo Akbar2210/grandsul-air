@@ -98,4 +98,108 @@ class BatchTagihanTest extends TestCase
         );
         $this->assertSame(1, Tagihan::query()->where('priode', '2026-10')->count());
     }
+
+    public function test_batch_and_receipt_follow_dynamic_tariff_tiers_from_data_master(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+
+        $petugas = User::factory()->create();
+        $petugas->assignRole('petugas');
+
+        $tier1 = TarifAir::query()->create([
+            'blok_konsumsi' => '0 - 10 m³',
+            'batas_bawah' => 0,
+            'batas_atas' => 10,
+            'tarif_per_m3' => 2000,
+        ]);
+        $tier2 = TarifAir::query()->create([
+            'blok_konsumsi' => '11 - 20 m³',
+            'batas_bawah' => 11,
+            'batas_atas' => 20,
+            'tarif_per_m3' => 3000,
+        ]);
+        $tier3 = TarifAir::query()->create([
+            'blok_konsumsi' => '> 20 m³',
+            'batas_bawah' => 21,
+            'batas_atas' => null,
+            'tarif_per_m3' => 5000,
+        ]);
+
+        // Ubah tarif eksisting dan tambah blok ke-4 melalui endpoint Data Master
+        $this->actingAs($admin)->post(route('admin.master.tarif.update', $tier1->id), [
+            'blok_konsumsi' => '0 - 10 m³',
+            'batas_bawah' => 0,
+            'batas_atas' => 10,
+            'tarif_per_m3' => 2500,
+        ])->assertRedirect(route('admin.master', ['tab' => 'tarif']));
+
+        $this->actingAs($admin)->post(route('admin.master.tarif.update', $tier2->id), [
+            'blok_konsumsi' => '11 - 20 m³',
+            'batas_bawah' => 11,
+            'batas_atas' => 20,
+            'tarif_per_m3' => 3500,
+        ])->assertRedirect(route('admin.master', ['tab' => 'tarif']));
+
+        $this->actingAs($admin)->post(route('admin.master.tarif.update', $tier3->id), [
+            'blok_konsumsi' => '21 - 30 m³',
+            'batas_bawah' => 21,
+            'batas_atas' => 30,
+            'tarif_per_m3' => 6000,
+        ])->assertRedirect(route('admin.master', ['tab' => 'tarif']));
+
+        $this->actingAs($admin)->post(route('admin.master.tarif.store'), [
+            'blok_konsumsi' => '> 30 m³',
+            'batas_bawah' => 31,
+            'batas_atas' => null,
+            'tarif_per_m3' => 8000,
+        ])->assertRedirect(route('admin.master', ['tab' => 'tarif']));
+
+        $blokB = BlokHunian::query()->create(['nama_blok' => 'Blok B']);
+        $unitB01 = UnitHunian::query()->create([
+            'blok_id' => $blokB->id,
+            'nomor_rumah' => 'B-01',
+            'nama_pemilik' => 'Siti Aminah',
+            'nomor_wa' => '081200000101',
+            'status_huni' => 'Dihuni',
+            'radius_toleransi' => 50,
+        ]);
+
+        BacaanMeter::query()->create([
+            'unit_id' => $unitB01->id,
+            'user_id' => $petugas->id,
+            'foto_meter' => 'meter-photos/sample-b01.jpg',
+            'bulan' => 11,
+            'tahun' => 2026,
+            'angka_meter_bulanlalu' => 100,
+            'angka_meter' => 135, // 35 m³ -> (10*2500)+(10*3500)+(10*6000)+(5*8000)+11000 = 171.000
+            'status_verifikasi' => 'valid',
+            'gps_unverified' => false,
+        ]);
+
+        $this->actingAs($admin)->post(route('admin.tagihan.batch'), [
+            'periode' => '2026-11',
+        ])->assertRedirect(route('admin.tagihan', ['periode' => '2026-11']));
+
+        $tagihan = Tagihan::query()
+            ->where('unit_id', $unitB01->id)
+            ->where('priode', '2026-11')
+            ->first();
+
+        $this->assertNotNull($tagihan);
+        $this->assertSame($tier1->id, (int) $tagihan->tarif_id);
+        $this->assertSame(35, (int) $tagihan->volume_pemakaian);
+        $this->assertEquals(11000.0, (float) $tagihan->biaya_admin);
+        $this->assertEquals(171000.0, (float) $tagihan->total_tagihan);
+
+        $notaResponse = $this->actingAs($admin)->get(route('admin.tagihan.nota', $tagihan->id));
+        $notaResponse->assertOk();
+        $notaResponse->assertSee('0 - 10 m³');
+        $notaResponse->assertSee('21 - 30 m³');
+        $notaResponse->assertSee('> 30 m³');
+        $notaResponse->assertSee('Rp 2.500');
+        $notaResponse->assertSee('Rp 8.000');
+        $notaResponse->assertSee('Rp 160.000');
+        $notaResponse->assertSee('Rp 171.000');
+    }
 }

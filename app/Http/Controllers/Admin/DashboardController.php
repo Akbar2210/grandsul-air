@@ -469,18 +469,11 @@ class DashboardController extends Controller
     /**
      * Cetak Nota Fisik Rekening Air Sumur Bor langsung dari Daftar Tagihan (Sebelum / Sesudah Dibayar)
      */
-    public function cetakNotaTagihan(int $id, RsaSignatureService $rsaSignatureService)
+    public function cetakNotaTagihan(int $id, RsaSignatureService $rsaSignatureService, BatchTagihanService $batchTagihanService)
     {
         $tagihan = Tagihan::with(['unit.blok', 'bacaanMeter', 'pembayarans'])->findOrFail($id);
         $pembayaran = $tagihan->pembayarans?->sortByDesc('id')->first();
-
-        $baseUrl = request()->root();
-        $signatureData = $rsaSignatureService->issueTagihanSignature($tagihan, $baseUrl);
-
-        $canonicalData = $signatureData['canonical_data'];
-        $hashSha256 = $signatureData['hash_sha256'];
-        $signatureRsa = $signatureData['signature_rsa'];
-        $qrPayload = $signatureData['qr_payload'];
+        $notaData = $this->prepareNotaViewData($tagihan, $rsaSignatureService, $batchTagihanService);
 
         AuditLog::create([
             'user_id' => Auth::id(),
@@ -489,13 +482,10 @@ class DashboardController extends Controller
             'timestamp' => Carbon::now(),
         ]);
 
-        $qrSvg = (string) QrCode::format('svg')
-            ->size(160)
-            ->margin(1)
-            ->errorCorrection('M')
-            ->generate($qrPayload);
-
-        return view('admin.nota-cetak', compact('tagihan', 'pembayaran', 'hashSha256', 'signatureRsa', 'canonicalData', 'qrPayload', 'qrSvg'));
+        return view('admin.nota-cetak', array_merge($notaData, [
+            'tagihan' => $tagihan,
+            'pembayaran' => $pembayaran,
+        ]));
     }
 
     /**
@@ -661,34 +651,58 @@ class DashboardController extends Controller
     /**
      * Cetak Nota Kriptografis Ber-QR (RSA-2048 + SHA-256) dari Riwayat Pembayaran
      */
-    public function cetakNota($id, RsaSignatureService $rsaSignatureService)
+    public function cetakNota($id, RsaSignatureService $rsaSignatureService, BatchTagihanService $batchTagihanService)
     {
         $pembayaran = Pembayaran::with(['tagihan.unit.blok', 'tagihan.bacaanMeter'])->findOrFail($id);
         $tagihan = $pembayaran->tagihan;
-
         $user = Auth::user();
-        $baseUrl = request()->root();
-        $signatureData = $rsaSignatureService->issueTagihanSignature($tagihan, $baseUrl);
-
-        $canonicalData = $signatureData['canonical_data'];
-        $hashSha256 = $signatureData['hash_sha256'];
-        $signatureRsa = $signatureData['signature_rsa'];
-        $qrPayload = $signatureData['qr_payload'];
+        $notaData = $this->prepareNotaViewData($tagihan, $rsaSignatureService, $batchTagihanService);
 
         AuditLog::create([
             'user_id' => $user->id,
-            'aktivitas' => "Mencetak nota kriptografis resmi untuk Unit {$tagihan->unit->nomor_rumah} (Hash: ".substr($hashSha256, 0, 10).'...)',
+            'aktivitas' => "Mencetak nota kriptografis resmi untuk Unit {$tagihan->unit->nomor_rumah} (Hash: ".substr($notaData['hashSha256'], 0, 10).'...)',
             'ip_address' => request()->ip(),
             'timestamp' => Carbon::now(),
         ]);
 
+        return view('admin.nota-cetak', array_merge($notaData, [
+            'tagihan' => $tagihan,
+            'pembayaran' => $pembayaran,
+        ]));
+    }
+
+    /**
+     * Menyiapkan tanda tangan digital, kode QR, dan rincian blok tarif dinamis untuk tampilan nota cetak.
+     *
+     * @return array{
+     *     canonicalData: string,
+     *     hashSha256: string,
+     *     signatureRsa: string,
+     *     qrPayload: string,
+     *     qrSvg: string,
+     *     rincianTarif: array<string, mixed>
+     * }
+     */
+    private function prepareNotaViewData(
+        Tagihan $tagihan,
+        RsaSignatureService $rsaSignatureService,
+        BatchTagihanService $batchTagihanService
+    ): array {
+        $signatureData = $rsaSignatureService->issueTagihanSignature($tagihan, request()->root());
         $qrSvg = (string) QrCode::format('svg')
             ->size(160)
             ->margin(1)
             ->errorCorrection('M')
-            ->generate($qrPayload);
+            ->generate($signatureData['qr_payload']);
 
-        return view('admin.nota-cetak', compact('tagihan', 'pembayaran', 'hashSha256', 'signatureRsa', 'canonicalData', 'qrPayload', 'qrSvg'));
+        return [
+            'canonicalData' => $signatureData['canonical_data'],
+            'hashSha256' => $signatureData['hash_sha256'],
+            'signatureRsa' => $signatureData['signature_rsa'],
+            'qrPayload' => $signatureData['qr_payload'],
+            'qrSvg' => $qrSvg,
+            'rincianTarif' => $batchTagihanService->hitungTagihanProgresif((float) ($tagihan->volume_pemakaian ?? 0)),
+        ];
     }
 
     /**

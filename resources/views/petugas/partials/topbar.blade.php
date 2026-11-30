@@ -134,7 +134,7 @@
                     x-transition:leave="transition ease-in duration-100"
                     x-transition:leave-start="opacity-100 translate-y-0 scale-100"
                     x-transition:leave-end="opacity-0 translate-y-1 scale-95"
-                    class="absolute right-0 mt-2 w-80 bg-white text-[#0F172A] rounded-xl border border-[#CBD5E1] shadow-xl z-50 overflow-hidden"
+                    class="absolute -right-9 mt-2 w-[min(20rem,calc(100vw-1.5rem))] bg-white text-[#0F172A] rounded-xl border border-[#CBD5E1] shadow-xl z-50 overflow-hidden"
                     style="display: none;"
                 >
                     <div class="px-3.5 py-2.5 border-b border-[#CBD5E1] flex items-center justify-between bg-[#F8FAFC]">

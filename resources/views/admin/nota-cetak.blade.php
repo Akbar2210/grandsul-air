@@ -119,24 +119,16 @@
         $meterLalu = (float) ($tagihan->bacaanMeter->angka_meter_bulanlalu ?? 0);
         $meterKini = (float) ($tagihan->bacaanMeter->angka_meter ?? ($meterLalu + $volume));
 
-        // Rincian tarif progresif 3 tier
-        $t1Vol = min(10, $volume);
-        $t1Rate = 2000;
-        $t1Cost = $t1Vol * $t1Rate;
-
-        $t2Vol = max(0, min(10, $volume - 10));
-        $t2Rate = 3000;
-        $t2Cost = $t2Vol * $t2Rate;
-
-        $t3Vol = max(0, $volume - 20);
-        $t3Rate = 5000;
-        $t3Cost = $t3Vol * $t3Rate;
-
-        $hargaAir = $t1Cost + $t2Cost + $t3Cost;
-        $totalTagihanDb = (float) ($tagihan->total_tagihan ?? $hargaAir);
-        $biayaAdm = max(0, $totalTagihanDb - $hargaAir);
-        $denda = isset($pembayaran) && $pembayaran ? max(0, (float) $pembayaran->jumlah_bayar - ($hargaAir + $biayaAdm)) : 0;
-        $totalBayar = isset($pembayaran) && $pembayaran ? (float) $pembayaran->jumlah_bayar : ($hargaAir + $biayaAdm);
+        $rincianBlok = $rincianTarif['rincian_blok'] ?? [
+            ['blok' => '0 - 10 m³', 'volume' => min(10, $volume), 'tarif_per_m3' => 2000, 'subtotal' => min(10, $volume) * 2000],
+            ['blok' => '11 - 20 m³', 'volume' => max(0, min(10, $volume - 10)), 'tarif_per_m3' => 3000, 'subtotal' => max(0, min(10, $volume - 10)) * 3000],
+            ['blok' => '> 20 m³', 'volume' => max(0, $volume - 20), 'tarif_per_m3' => 5000, 'subtotal' => max(0, $volume - 20) * 5000],
+        ];
+        $hargaAir = (float) ($rincianTarif['harga_air'] ?? collect($rincianBlok)->sum('subtotal'));
+        $biayaAdm = (float) ($tagihan->biaya_admin ?? $rincianTarif['biaya_admin'] ?? 11000);
+        $totalTagihanDb = (float) ($tagihan->total_tagihan ?? ($hargaAir + $biayaAdm));
+        $denda = isset($pembayaran) && $pembayaran ? max(0, (float) $pembayaran->jumlah_bayar - $totalTagihanDb) : (float) ($tagihan->denda ?? 0);
+        $totalBayar = isset($pembayaran) && $pembayaran ? (float) $pembayaran->jumlah_bayar : $totalTagihanDb;
 
         try {
             $periodeDate = \Carbon\Carbon::createFromFormat('Y-m', (string) $tagihan->priode);
@@ -210,24 +202,14 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td class="w-[24%]">0-10 M3</td>
-                                <td class="w-[28%] text-right">Rp {{ number_format($t1Rate, 0, ',', '.') }}</td>
-                                <td class="text-center">{{ number_format($t1Vol, 0) }}</td>
-                                <td class="text-right">Rp {{ number_format($t1Cost, 0, ',', '.') }}</td>
-                            </tr>
-                            <tr>
-                                <td>11-20 M3</td>
-                                <td class="text-right">Rp {{ number_format($t2Rate, 0, ',', '.') }}</td>
-                                <td class="text-center">{{ number_format($t2Vol, 0) }}</td>
-                                <td class="text-right">Rp {{ number_format($t2Cost, 0, ',', '.') }}</td>
-                            </tr>
-                            <tr>
-                                <td>&gt; 20 M3</td>
-                                <td class="text-right">Rp {{ number_format($t3Rate, 0, ',', '.') }}</td>
-                                <td class="text-center">{{ number_format($t3Vol, 0) }}</td>
-                                <td class="text-right">Rp {{ number_format($t3Cost, 0, ',', '.') }}</td>
-                            </tr>
+                            @foreach ($rincianBlok as $tier)
+                                <tr>
+                                    <td class="w-[24%]">{{ $tier['blok'] }}</td>
+                                    <td class="w-[28%] text-right">Rp {{ number_format((float) $tier['tarif_per_m3'], 0, ',', '.') }}</td>
+                                    <td class="text-center">{{ number_format((float) $tier['volume'], 0) }}</td>
+                                    <td class="text-right">Rp {{ number_format((float) $tier['subtotal'], 0, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
                             <tr class="font-bold bg-[#F8FAFC]">
                                 <td colspan="3" class="text-center">TOTAL</td>
                                 <td class="text-right">Rp {{ number_format($hargaAir, 0, ',', '.') }}</td>

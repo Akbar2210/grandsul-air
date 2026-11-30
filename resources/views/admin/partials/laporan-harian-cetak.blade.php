@@ -70,7 +70,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" class="text-center" style="color: #64748B;">Tidak ada transaksi pembayaran tercatat pada tanggal {{ $tanggalFormatted }}.</td>
+                    <td colspan="7" class="text-center" style="color: #000000;">Tidak ada transaksi pembayaran tercatat pada tanggal {{ $tanggalFormatted }}.</td>
                 </tr>
             @endforelse
         </tbody>
@@ -105,7 +105,7 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" class="text-center" style="color: #64748B;">Tidak ada pencatatan meteran pada tanggal {{ $tanggalFormatted }}.</td>
+                    <td colspan="7" class="text-center" style="color: #000000;">Tidak ada pencatatan meteran pada tanggal {{ $tanggalFormatted }}.</td>
                 </tr>
             @endforelse
         </tbody>

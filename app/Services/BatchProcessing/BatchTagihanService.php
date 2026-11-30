@@ -4,6 +4,7 @@ namespace App\Services\BatchProcessing;
 
 use App\Models\BacaanMeter;
 use App\Models\Tagihan;
+use App\Models\TarifAir;
 use App\Models\UnitHunian;
 use App\Services\CyberSecurity\RsaSignatureService;
 use Carbon\Carbon;
@@ -105,10 +106,12 @@ class BatchTagihanService
         $tglJatuhTempo = $periodeDate->copy()->day(20)->toDateString();
         $rowsToInsert = [];
 
+        $tiers = $this->loadTarifTiers();
+
         foreach ($bacaans as $bacaan) {
             $isStandAwal = ((float) $bacaan->angka_meter_bulanlalu <= 0);
             $volume = $isStandAwal ? 0 : max(0, (int) $bacaan->angka_meter - (int) $bacaan->angka_meter_bulanlalu);
-            $kalkulasi = $this->hitungTagihanProgresif($volume);
+            $kalkulasi = $this->hitungTagihanProgresif($volume, $tiers);
 
             $rowsToInsert[] = [
                 'unit_id' => $bacaan->unit_id,
@@ -203,33 +206,65 @@ class BatchTagihanService
     // ========================================================================
 
     /**
-     * FUNGSI: Menghitung total biaya air berdasarkan rumus tarif progresif bertingkat + biaya beban.
-     * PENJELASAN UNTUK SIDANG:
-     * Tarif air dihitung bertingkat (progresif) sesuai Permendagri + biaya beban tetap Rp 11.000:
-     * - Blok 1 (0 s/d 10 m³)    : Rp 2.000 per m³ (Kebutuhan Dasar)
-     * - Blok 2 (11 s/d 20 m³)   : Rp 3.000 per m³ (Kebutuhan Menengah)
-     * - Blok 3 (Lebih dari 20 m³): Rp 5.000 per m³ (Konsumsi Tinggi)
-     * - Biaya Beban / Admin     : Rp 11.000
-     * Contoh pemakaian 14 m³: (10 × 2.000) + (4 × 3.000) + 11.000 = Rp 43.000.
+     * Tier fallback apabila tabel tarif_airs kosong atau belum memiliki blok terbuka (batas_atas null).
+     *
+     * @var array<int, array{blok: string, batas_bawah: int, batas_atas: int|null, tarif_per_m3: float}>
      */
-    public function hitungTagihanProgresif(int|float $volumePemakaian): array
+    private const DEFAULT_TARIF_TIERS = [
+        ['blok' => '0 - 10 m³', 'batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 2000.0],
+        ['blok' => '11 - 20 m³', 'batas_bawah' => 11, 'batas_atas' => 20, 'tarif_per_m3' => 3000.0],
+        ['blok' => '> 20 m³', 'batas_bawah' => 21, 'batas_atas' => null, 'tarif_per_m3' => 5000.0],
+    ];
+
+    /**
+     * Menghitung total biaya air berdasarkan tarif progresif dinamis dari tabel tarif_airs + biaya beban.
+     *
+     * @param  Collection<int, TarifAir>|null  $tiers
+     * @return array{
+     *     volume_total: int,
+     *     harga_air: float,
+     *     biaya_admin: float,
+     *     total_tagihan: float,
+     *     tarif_utama_id: int,
+     *     rincian_blok: array<int, array{blok: string, volume: int, tarif_per_m3: float, subtotal: float}>
+     * }
+     */
+    public function hitungTagihanProgresif(int|float $volumePemakaian, ?Collection $tiers = null): array
     {
         $volume = max(0, (int) round($volumePemakaian));
+        $activeTiers = $tiers ?? $this->loadTarifTiers();
 
-        // Hitung pemakaian per blok
-        $volBlok1 = min(10, $volume);
-        $subtotal1 = $volBlok1 * 2000.0;
+        $normalizedTiers = $activeTiers
+            ->map(function (TarifAir $tier): array {
+                return [
+                    'blok' => (string) $tier->blok_konsumsi,
+                    'batas_bawah' => (int) $tier->batas_bawah,
+                    'batas_atas' => $tier->batas_atas !== null ? (int) $tier->batas_atas : null,
+                    'tarif_per_m3' => (float) $tier->tarif_per_m3,
+                ];
+            })
+            ->values()
+            ->all();
 
-        $volBlok2 = max(0, min(10, $volume - 10));
-        $subtotal2 = $volBlok2 * 3000.0;
+        $coveredUpTo = 0;
+        $hasOpenEndedTier = false;
+        $rincianBlok = [];
+        $hargaAir = 0.0;
 
-        $volBlok3 = max(0, $volume - 20);
-        $subtotal3 = $volBlok3 * 5000.0;
+        if ($normalizedTiers !== []) {
+            $primaryResult = $this->accumulateTierBreakdown($volume, $coveredUpTo, $normalizedTiers);
+            $rincianBlok = $primaryResult['rincian_blok'];
+            $hargaAir += $primaryResult['harga_air'];
+            $hasOpenEndedTier = $primaryResult['has_open_ended'];
+        }
 
-        $hargaAir = $subtotal1 + $subtotal2 + $subtotal3;
+        if (! $hasOpenEndedTier) {
+            $fallbackResult = $this->accumulateTierBreakdown($volume, $coveredUpTo, self::DEFAULT_TARIF_TIERS, true);
+            $rincianBlok = array_merge($rincianBlok, $fallbackResult['rincian_blok']);
+            $hargaAir += $fallbackResult['harga_air'];
+        }
+
         $biayaAdmin = (float) self::BIAYA_BEBAN_ADMIN;
-
-        // Total akumulasi tagihan dari seluruh blok + biaya beban/admin
         $totalTagihan = $hargaAir + $biayaAdmin;
 
         return [
@@ -237,12 +272,72 @@ class BatchTagihanService
             'harga_air' => $hargaAir,
             'biaya_admin' => $biayaAdmin,
             'total_tagihan' => $totalTagihan,
-            'tarif_utama_id' => 1,
-            'rincian_blok' => [
-                ['blok' => 'Blok 1 (0 - 10 m³)', 'volume' => $volBlok1, 'tarif_per_m3' => 2000.0, 'subtotal' => $subtotal1],
-                ['blok' => 'Blok 2 (11 - 20 m³)', 'volume' => $volBlok2, 'tarif_per_m3' => 3000.0, 'subtotal' => $subtotal2],
-                ['blok' => 'Blok 3 (> 20 m³)', 'volume' => $volBlok3, 'tarif_per_m3' => 5000.0, 'subtotal' => $subtotal3],
-            ],
+            'tarif_utama_id' => (int) ($activeTiers->first()?->id ?? 1),
+            'rincian_blok' => $rincianBlok,
+        ];
+    }
+
+    /**
+     * Memuat seluruh tier tarif progresif terurut dari batas bawah terkecil.
+     *
+     * @return Collection<int, TarifAir>
+     */
+    private function loadTarifTiers(): Collection
+    {
+        return TarifAir::query()
+            ->orderBy('batas_bawah')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Menghitung volume dan subtotal per blok secara bertingkat dari daftar tier terurut.
+     *
+     * @param  array<int, array{blok: string, batas_bawah: int, batas_atas: int|null, tarif_per_m3: float}>  $tiers
+     * @return array{
+     *     rincian_blok: array<int, array{blok: string, volume: int, tarif_per_m3: float, subtotal: float}>,
+     *     harga_air: float,
+     *     has_open_ended: bool
+     * }
+     */
+    private function accumulateTierBreakdown(int $volume, int &$coveredUpTo, array $tiers, bool $skipCoveredFiniteTiers = false): array
+    {
+        $rincianBlok = [];
+        $hargaAir = 0.0;
+        $hasOpenEnded = false;
+
+        foreach ($tiers as $tier) {
+            $batasAtas = $tier['batas_atas'];
+            if ($skipCoveredFiniteTiers && $batasAtas !== null && $batasAtas <= $coveredUpTo) {
+                continue;
+            }
+
+            if ($batasAtas === null) {
+                $tierVolume = max(0, $volume - $coveredUpTo);
+                $coveredUpTo = max($coveredUpTo, $volume);
+                $hasOpenEnded = true;
+            } else {
+                $effectiveUpper = max($coveredUpTo, $batasAtas);
+                $tierVolume = max(0, min($volume, $effectiveUpper) - $coveredUpTo);
+                $coveredUpTo = $effectiveUpper;
+            }
+
+            $rate = (float) $tier['tarif_per_m3'];
+            $subtotal = $tierVolume * $rate;
+            $hargaAir += $subtotal;
+
+            $rincianBlok[] = [
+                'blok' => $tier['blok'],
+                'volume' => $tierVolume,
+                'tarif_per_m3' => $rate,
+                'subtotal' => $subtotal,
+            ];
+        }
+
+        return [
+            'rincian_blok' => $rincianBlok,
+            'harga_air' => $hargaAir,
+            'has_open_ended' => $hasOpenEnded,
         ];
     }
 

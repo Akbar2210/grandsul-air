@@ -146,4 +146,29 @@ class PembayaranTest extends TestCase
         $response->assertSessionHasErrors('jumlah_bayar');
         $this->assertDatabaseCount('pembayarans', 0);
     }
+
+    public function test_pembayaran_page_displays_bill_period_and_dynamic_code_for_older_arrears(): void
+    {
+        ['admin' => $admin, 'tagihan' => $tagihanNov] = $this->createAdminAndUnpaidTagihan();
+
+        $tagihanOct = Tagihan::query()->create([
+            'unit_id' => $tagihanNov->unit_id,
+            'bacaan_meter_id' => $tagihanNov->bacaan_meter_id,
+            'tarif_id' => $tagihanNov->tarif_id,
+            'priode' => '2026-10',
+            'volume_pemakaian' => 10,
+            'total_tagihan' => 31000,
+            'status_bayar' => 'belum_lunas',
+            'tgl_terbit' => '2026-10-01',
+            'tgl_jatuh_tempo' => '2026-10-20',
+        ]);
+
+        $expectedOctCode = 'TGH-2610-'.str_pad((string) $tagihanOct->id, 4, '0', STR_PAD_LEFT);
+
+        $page = $this->actingAs($admin)->get(route('admin.pembayaran'));
+        $page->assertOk();
+        $page->assertSee('Oct 2026');
+        $page->assertSee('Nov 2026');
+        $page->assertSee($expectedOctCode);
+    }
 }
