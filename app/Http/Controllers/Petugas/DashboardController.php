@@ -136,7 +136,7 @@ class DashboardController extends Controller
 
         // Tentukan blok aktif: dari query param, atau dari unit_id, atau blok pertama
         $selectedBlokId = $request->query('blok_id');
-        $requestedUnitId = $request->query('unit_id');
+        $requestedUnitId = $request->query('unit_id') ?? old('unit_id');
 
         if ($requestedUnitId) {
             $requestedUnit = UnitHunian::find($requestedUnitId);
@@ -437,28 +437,13 @@ class DashboardController extends Controller
             (float) ($unit->radius_toleransi ?: 50)
         );
 
-        if (! $gpsCheck['is_valid']) {
-            return response()->json([
-                'success' => false,
-                'suggested_digits' => null,
-                'raw_text' => '',
-                'confidence_score' => 0.0,
-                'is_gps_valid' => false,
-                'gps_unverified' => false,
-                'distance_meters' => $gpsCheck['distance_meters'] ?? 0.0,
-                'has_api_key' => $hasApiKey,
-                'ai_provider' => $activeProvider,
-                'message' => $gpsCheck['message'],
-            ], 422);
-        }
-
         $file = $request->file('foto_meter');
         $imageBinary = file_get_contents($file->getRealPath());
 
         $ocrResult = $ocrMeterService->extractMeterFromImage($imageBinary !== false ? $imageBinary : '');
         $ocrResult['has_api_key'] = $hasApiKey;
         $ocrResult['ai_provider'] = $activeProvider;
-        $ocrResult['is_gps_valid'] = true;
+        $ocrResult['is_gps_valid'] = $gpsCheck['is_valid'];
         $ocrResult['gps_unverified'] = $gpsCheck['gps_unverified'] ?? false;
         $ocrResult['distance_meters'] = $gpsCheck['distance_meters'] ?? 0.0;
         $ocrResult['gps_message'] = $gpsCheck['message'] ?? '';

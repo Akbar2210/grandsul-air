@@ -696,13 +696,24 @@ class OcrMeterService
 
         $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
         $distance = round($earthRadius * $c, 2);
+        $areaRadius = (float) ($geofence['radius_meters'] > 0 ? $geofence['radius_meters'] : self::MAX_GPS_RADIUS_METERS);
+
+        if ($distance > $areaRadius) {
+            return [
+                'is_valid' => false,
+                'is_unit_locked' => false,
+                'gps_unverified' => false,
+                'distance_meters' => $distance,
+                'message' => "Lokasi tidak sesuai / di luar radius kawasan Grand Sulawesi: Anda berjarak {$distance} m dari pusat kawasan (radius toleransi maksimal {$areaRadius} m).",
+            ];
+        }
 
         return [
             'is_valid' => true,
             'is_unit_locked' => false,
             'gps_unverified' => true,
             'distance_meters' => $distance,
-            'message' => 'Unit belum memiliki koordinat tersimpan. Pencatatan diizinkan dengan status GPS Unverified.',
+            'message' => 'Unit belum memiliki koordinat tersimpan. Pencatatan diizinkan di area kawasan dengan status GPS Unverified.',
         ];
     }
 

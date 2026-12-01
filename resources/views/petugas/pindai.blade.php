@@ -223,14 +223,6 @@
             </div>
             @endif
 
-            {{-- Flash Error --}}
-            @if(session('error'))
-            <div class="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-2xl shadow-xs text-xs text-[#B91C1C] flex items-center gap-2">
-                <svg class="w-4 h-4 shrink-0 text-[#DC2626]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
-                <span>{{ session('error') }}</span>
-            </div>
-            @endif
-
             {{-- ==================== 3. KARTU UNIT AKTIF & STATUS GPS ==================== --}}
             <div class="bg-white border border-[#CBD5E1] rounded-2xl p-3.5 shadow-xs space-y-3">
                 <div class="flex items-start justify-between gap-3">
@@ -366,6 +358,19 @@
                     <span class="font-semibold leading-snug" x-text="alreadyRecordedWarning"></span>
                 </div>
 
+                {{-- Notifikasi Merah Jika Lokasi Di Luar Radius / Error Backend (muncul di atas tempat foto setelah Simpan) --}}
+                @if(session('error'))
+                <div
+                    id="gps_rejection_alert"
+                    class="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-2xl shadow-xs text-xs text-[#B91C1C] flex items-start gap-2"
+                >
+                    <svg class="w-4 h-4 shrink-0 text-[#DC2626] mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/>
+                    </svg>
+                    <span class="font-semibold leading-snug">{{ session('error') }}</span>
+                </div>
+                @endif
+
                 {{-- Viewfinder Kamera --}}
                 <div class="relative w-full h-[200px] bg-[#0B1120] overflow-hidden flex flex-col items-center justify-center border border-[#1E293B] rounded-2xl shadow-xs">
 
@@ -395,43 +400,24 @@
 
                     {{-- Viewfinder Controls (Jika Belum Memotret) --}}
                     <div x-show="!cameraStreamActive && !photoPreview" class="text-center z-10 px-4">
-                        <template x-if="isGpsValid">
-                            <div class="flex flex-wrap items-center justify-center gap-2.5">
-                                <button
-                                    type="button"
-                                    @click="startLiveCamera()"
-                                    class="px-4 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold rounded-xl flex items-center gap-2 cursor-pointer shadow-sm transition-transform active:scale-95"
-                                >
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/></svg>
-                                    <span>Buka Kamera</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    @click="openGalleryUpload()"
-                                    class="px-3.5 py-2.5 bg-[#1E293B] hover:bg-[#334155] text-white border border-[#475569] text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm transition-transform active:scale-95"
-                                >
-                                    <svg class="w-4 h-4 text-[#94A3B8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                    <span>Upload Gambar</span>
-                                </button>
-                            </div>
-                        </template>
-
-                        <template x-if="!isGpsValid">
-                            <div class="space-y-2">
-                                <div class="p-3 bg-[#FEF2F2]/10 border border-[#EF4444]/40 rounded-xl text-center max-w-[280px] mx-auto">
-                                    <p class="text-xs font-bold text-[#F87171]">Lokasi tidak sesuai / di luar radius unit</p>
-                                    <p class="text-[10px] text-[#CBD5E1] mt-0.5 leading-tight">Posisi GPS melebihi 50 m dari titik unit rumah ini.</p>
-                                </div>
-                                <button
-                                    type="button"
-                                    @click="openGalleryUpload()"
-                                    class="mx-auto px-3.5 py-2 bg-[#1E293B] hover:bg-[#334155] text-white border border-[#475569] text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm transition-transform active:scale-95"
-                                >
-                                    <svg class="w-4 h-4 text-[#94A3B8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                                    <span>Upload Gambar</span>
-                                </button>
-                            </div>
-                        </template>
+                        <div class="flex flex-wrap items-center justify-center gap-2.5">
+                            <button
+                                type="button"
+                                @click="startLiveCamera()"
+                                class="px-4 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold rounded-xl flex items-center gap-2 cursor-pointer shadow-sm transition-transform active:scale-95"
+                            >
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z"/><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z"/></svg>
+                                <span>Buka Kamera</span>
+                            </button>
+                            <button
+                                type="button"
+                                @click="openGalleryUpload()"
+                                class="px-3.5 py-2.5 bg-[#1E293B] hover:bg-[#334155] text-white border border-[#475569] text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-sm transition-transform active:scale-95"
+                            >
+                                <svg class="w-4 h-4 text-[#94A3B8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                <span>Upload Gambar</span>
+                            </button>
+                        </div>
                     </div>
 
                     {{-- Shutter Button saat Live Stream --}}
@@ -606,6 +592,7 @@
             pemakaian: 0,
             isSubmitting: false,
             alreadyRecordedWarning: '',
+            gpsRejectionWarning: @json(session('error', '')),
 
             get isUnitAlreadyRecorded() {
                 const status = this.selectedUnit?.status;
@@ -618,6 +605,13 @@
                 this.alreadyRecordedWarning = `Unit ${unitCode}${unitOwner} sudah tercatat pada bulan ini dan tidak dapat difoto atau diunggah ulang.`;
                 this.$nextTick(() => {
                     document.getElementById('already_recorded_alert')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                });
+            },
+
+            showGpsRejectionWarning() {
+                this.gpsRejectionWarning = this.gpsStatusMessage || 'Lokasi di luar radius yang diizinkan. Pencatatan ditolak.';
+                this.$nextTick(() => {
+                    document.getElementById('gps_rejection_alert')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 });
             },
 
@@ -635,6 +629,9 @@
                 this.applyFilter();
                 this.checkGpsLocation();
                 this.hitungPemakaian();
+                this.$nextTick(() => {
+                    document.getElementById('gps_rejection_alert')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                });
             },
 
             calculateHaversineMeters(lat1, lng1, lat2, lng2) {
@@ -701,27 +698,44 @@
                     if (dist <= maxRadius) {
                         this.isGpsValid = true;
                         this.gpsUnverified = false;
+                        this.gpsRejectionWarning = '';
                         this.gpsTitle = 'Lokasi Sesuai';
                         this.gpsStatusMessage = `Anda berada ${dist} m dari rumah unit ini (radius toleransi ${maxRadius} m).`;
                     } else {
                         this.isGpsValid = false;
                         this.gpsUnverified = false;
-                        this.gpsTitle = 'Lokasi Tidak Sesuai';
-                        this.gpsStatusMessage = `Jarak Anda ${dist} m dari unit (melebihi batas ${maxRadius} m). Kamera dinonaktifkan.`;
-                        this.stopLiveCamera();
+                        this.gpsTitle = 'Lokasi Ditolak (Di Luar Radius Unit)';
+                        this.gpsStatusMessage = `Jarak Anda ${dist} m dari unit (melebihi batas ${maxRadius} m). Pencatatan akan ditolak saat disimpan.`;
                     }
                 } else {
-                    // Unit belum memiliki koordinat acuan (grace period)
-                    this.isGpsValid = true;
-                    this.gpsUnverified = true;
-                    this.gpsDistanceMeters = 0;
-                    this.gpsTitle = 'Unit Belum Ada Koordinat (GPS Unverified)';
-                    this.gpsStatusMessage = 'Pencatatan diizinkan. Titik GPS saat ini otomatis disimpan sebagai titik acuan awal.';
+                    // Unit belum memiliki koordinat acuan -> cek terhadap pusat kawasan Grand Sulawesi
+                    const distArea = this.calculateHaversineMeters(
+                        lat,
+                        lng,
+                        Number(geofenceConfig.center_lat),
+                        Number(geofenceConfig.center_lng)
+                    );
+                    const areaRadius = Number(geofenceConfig.radius_meters || 700);
+                    this.gpsDistanceMeters = distArea;
+
+                    if (distArea <= areaRadius) {
+                        this.isGpsValid = true;
+                        this.gpsUnverified = true;
+                        this.gpsRejectionWarning = '';
+                        this.gpsTitle = 'Unit Belum Ada Koordinat (GPS Unverified)';
+                        this.gpsStatusMessage = 'Pencatatan diizinkan di area Grand Sulawesi. Titik GPS saat ini otomatis disimpan sebagai titik acuan awal.';
+                    } else {
+                        this.isGpsValid = false;
+                        this.gpsUnverified = false;
+                        this.gpsTitle = 'Lokasi Ditolak (Di Luar Radius Kawasan)';
+                        this.gpsStatusMessage = `Jarak Anda ${distArea} m dari pusat Grand Sulawesi (melebihi batas ${areaRadius} m). Pencatatan akan ditolak saat disimpan.`;
+                    }
                 }
             },
 
             useSimulatedUnitGps() {
                 const u = this.selectedUnit;
+                this.gpsRejectionWarning = '';
                 if (u && u.has_coords && u.latitude !== null && u.longitude !== null) {
                     this.latitude = u.latitude;
                     this.longitude = u.longitude;
@@ -736,19 +750,23 @@
                     this.gpsDistanceMeters = 0;
                     this.isGpsValid = true;
                     this.gpsUnverified = true;
-                    this.gpsTitle = 'Mode Simulasi Area Kawasan';
-                    this.gpsStatusMessage = 'Unit belum berkoordinat. Lokasi diset di kawasan perumahan (GPS Unverified).';
+                    this.gpsTitle = 'Mode Simulasi Area Grand Sulawesi';
+                    this.gpsStatusMessage = 'Posisi diset langsung di koordinat Grand Sulawesi. Pencatatan diizinkan.';
                 }
             },
 
             useSimulatedOutOfRadiusGps() {
                 const u = this.selectedUnit;
-                const baseLat = (u && u.has_coords && u.latitude !== null) ? Number(u.latitude) : Number(geofenceConfig.center_lat);
-                const baseLng = (u && u.has_coords && u.longitude !== null) ? Number(u.longitude) : Number(geofenceConfig.center_lng);
-                const maxRadius = (u && u.radius_toleransi) ? u.radius_toleransi : 50;
+                const hasUnitCoords = Boolean(u && u.has_coords && u.latitude !== null && u.longitude !== null);
+                const baseLat = hasUnitCoords ? Number(u.latitude) : Number(geofenceConfig.center_lat);
+                const baseLng = hasUnitCoords ? Number(u.longitude) : Number(geofenceConfig.center_lng);
+                const maxRadius = hasUnitCoords
+                    ? (u.radius_toleransi || 50)
+                    : Number(geofenceConfig.radius_meters || 700);
 
-                // Geser koordinat sekitar 180 meter ke utara (0.001619 derajat lintang ≈ 180 m)
-                const farLat = Number((baseLat + 0.001619).toFixed(8));
+                // Jika unit berkoordinat: geser ~180 m (> 50 m). Jika belum berkoordinat: geser ~900 m (> 700 m kawasan Grand Sulawesi).
+                const latOffset = hasUnitCoords ? 0.001619 : 0.008100;
+                const farLat = Number((baseLat + latOffset).toFixed(8));
                 const farLng = baseLng;
                 const dist = this.calculateHaversineMeters(farLat, farLng, baseLat, baseLng);
 
@@ -757,9 +775,9 @@
                 this.gpsDistanceMeters = dist;
                 this.isGpsValid = false;
                 this.gpsUnverified = false;
-                this.gpsTitle = 'Lokasi tidak sesuai / di luar radius unit';
-                this.gpsStatusMessage = `Jarak Anda ${dist} m dari unit (melebihi batas ${maxRadius} m).`;
-                this.stopLiveCamera();
+                this.gpsRejectionWarning = '';
+                this.gpsTitle = 'Mode Simulasi Luar Radius';
+                this.gpsStatusMessage = `Jarak Anda ${dist} m dari ${hasUnitCoords ? 'unit' : 'pusat Grand Sulawesi'} (melebihi batas ${maxRadius} m). Pencatatan akan ditolak saat disimpan.`;
             },
 
             applyFilter() {
@@ -796,6 +814,7 @@
                 this.ocrSuggestedDigits = null;
                 this.ocrMessage = '';
                 this.alreadyRecordedWarning = '';
+                this.gpsRejectionWarning = '';
                 this.stopLiveCamera();
                 this.evaluateLocation(this.latitude, this.longitude);
                 this.hitungPemakaian();
@@ -839,10 +858,6 @@
             async startLiveCamera() {
                 if (this.isUnitAlreadyRecorded) {
                     this.showAlreadyRecordedWarning();
-                    return;
-                }
-                if (!this.isGpsValid) {
-                    this.checkGpsLocation();
                     return;
                 }
                 this.alreadyRecordedWarning = '';
