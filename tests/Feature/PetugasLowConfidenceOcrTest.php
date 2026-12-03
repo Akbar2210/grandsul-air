@@ -213,17 +213,17 @@ class PetugasLowConfidenceOcrTest extends TestCase
         config()->set('services.google_vision.api_key', '');
 
         Http::fake(function ($request) {
-            $url = $request->url();
+            $apiKeyHeader = (string) ($request->header('x-goog-api-key')[0] ?? '');
 
-            if (str_contains($url, 'key=key-satu')) {
+            if ($apiKeyHeader === 'key-satu') {
                 return Http::response(['error' => ['message' => 'Resource exhausted']], 429);
             }
 
-            if (str_contains($url, 'key=key-dua')) {
+            if ($apiKeyHeader === 'key-dua') {
                 return Http::response(['error' => ['message' => 'Service unavailable']], 503);
             }
 
-            if (str_contains($url, 'key=key-tiga')) {
+            if ($apiKeyHeader === 'key-tiga') {
                 return Http::response([
                     'candidates' => [
                         [

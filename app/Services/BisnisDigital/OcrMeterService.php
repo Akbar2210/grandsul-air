@@ -347,7 +347,7 @@ class OcrMeterService
      */
     private function requestGeminiVisionOnce(string $base64Image, string $apiKey, string $model): array
     {
-        $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key={$apiKey}";
+        $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
 
         $prompt = "Baca angka meteran air (roller digit hitam, abaikan angka merah) atau angka utama pada foto uji (kertas/layar/label). Ambil bilangan bulat positif.\n".
             "Skor confidence (0-100): tajam & terang = 90-99; blur/redup/miring/silau meski masih terbaca = wajib 55-68; tidak terbaca sama sekali = null & 0.\n".
@@ -368,6 +368,9 @@ class OcrMeterService
         try {
             $response = Http::connectTimeout(3)
                 ->timeout(8)
+                ->withHeaders([
+                    'x-goog-api-key' => $apiKey,
+                ])
                 ->withOptions([
                     'force_ip_resolve' => 'v4',
                 ])
@@ -473,6 +476,8 @@ class OcrMeterService
                 'error_detail' => null,
             ];
         } catch (\Throwable $e) {
+            $sanitizedError = (string) preg_replace('/([?&]key=)[^&\s]+/i', '$1[REDACTED]', $e->getMessage());
+
             return [
                 'result' => [
                     'success' => false,
@@ -484,7 +489,7 @@ class OcrMeterService
                 ],
                 'http_status' => null,
                 'unreadable' => false,
-                'error_detail' => $e->getMessage(),
+                'error_detail' => $sanitizedError,
             ];
         }
     }
@@ -546,7 +551,10 @@ class OcrMeterService
         try {
             $response = Http::connectTimeout(4)
                 ->timeout(12)
-                ->post($endpoint.'?key='.$apiKey, [
+                ->withHeaders([
+                    'x-goog-api-key' => $apiKey,
+                ])
+                ->post($endpoint, [
                     'requests' => [
                         [
                             'image' => ['content' => $base64Image],

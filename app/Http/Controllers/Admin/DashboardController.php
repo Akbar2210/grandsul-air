@@ -205,6 +205,12 @@ class DashboardController extends Controller
      */
     public function resolveTerflag(Request $request, $id, BatchTagihanService $batchTagihanService)
     {
+        $request->validate([
+            'action' => ['required', 'in:validate,edit,reject'],
+            'angka_meter' => ['required_if:action,edit', 'nullable', 'numeric', 'min:0', 'max:9999999'],
+            'catatan' => ['nullable', 'string', 'max:500'],
+        ]);
+
         $bacaan = BacaanMeter::with('unit')->findOrFail($id);
         $action = $request->input('action'); // validate | edit | reject
         $user = Auth::user();
@@ -856,10 +862,8 @@ class DashboardController extends Controller
                 ? " Masih tersisa {$sisaBulanLain->count()} bulan tunggakan lainnya pada unit ini."
                 : '';
 
-            $redirectParams = $sisaBulanLain->isNotEmpty() ? ['tagihan_id' => $sisaBulanLain->first()->id] : [];
-
             return redirect()
-                ->route('admin.pembayaran', $redirectParams)
+                ->route('admin.pembayaran')
                 ->with('pembayaran_success', "Pembayaran periode {$periodeLabel} untuk Unit {$unit->nomor_rumah} berhasil dicatat dengan status ".strtoupper($tagihan->status_bayar).'.'.$sisaNote);
         }
 
@@ -1124,7 +1128,7 @@ class DashboardController extends Controller
         $grandBelumLunas = max(0, $grandTotalTagihan - $grandTotalTerbayar);
 
         $selectedBlokModel = $selectedBlok ? $bloks->firstWhere('id', (int) $selectedBlok) : null;
-        $selectedBlokName = $selectedBlokModel ? $selectedBlokModel->nama_blok : 'Semua Blok (A – F)';
+        $selectedBlokName = $selectedBlokModel ? $selectedBlokModel->nama_blok : 'Semua Blok';
         $selectedStatusLabel = match ($selectedStatus) {
             'lunas' => 'Lunas',
             'belum_lunas' => 'Belum Lunas',
@@ -1488,7 +1492,7 @@ class DashboardController extends Controller
     public function importUnits(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|max:5120',
+            'file' => ['required', 'file', 'mimes:csv,txt', 'max:5120'],
         ]);
 
         $file = $request->file('file');
@@ -1503,15 +1507,25 @@ class DashboardController extends Controller
             return strtolower(trim(str_replace('blok', '', $item->nama_blok)));
         });
 
+        $sanitizeCsvCell = static function (string $value): string {
+            $trimmed = trim($value);
+
+            return ltrim($trimmed, "=+-@\t\r");
+        };
+
         $countSuccess = 0;
         $rowNumber = 0;
+        $maxRows = 2000;
 
         $firstLine = fgets($handle);
         rewind($handle);
         $delimiter = (strpos($firstLine, ';') !== false && strpos($firstLine, ',') === false) ? ';' : ',';
 
-        while (($data = fgetcsv($handle, 2000, $delimiter)) !== false) {
+        while (($data = fgetcsv($handle, 2000, $delimiter, '"', '\\')) !== false) {
             $rowNumber++;
+            if ($rowNumber > $maxRows + 1) {
+                break;
+            }
             if ($rowNumber === 1) {
                 if (isset($data[0]) && in_array(strtolower(trim($data[0])), ['nomor_unit', 'nomor unit', 'nomor_rumah', 'unit', 'no'])) {
                     continue;
@@ -1522,17 +1536,40 @@ class DashboardController extends Controller
                 continue;
             }
 
-            $nomorUnit = trim($data[0]);
-            $blokName = isset($data[1]) ? trim($data[1]) : '';
-            $namaPemilik = isset($data[2]) ? trim($data[2]) : 'Warga '.$nomorUnit;
-            $nomorWa = isset($data[3]) ? trim($data[3]) : '0812'.rand(10000000, 99999999);
-            $statusHuni = isset($data[4]) && strtolower(trim($data[4])) === 'kosong' ? 'Kosong' : 'Dihuni';
+            $nomorUnit = $sanitizeCsvCell((string) $data[0]);
+            if ($nomorUnit === '') {
+                continue;
+            }
+            $blokName = isset($data[1]) ? $sanitizeCsvCell((string) $data[1]) : '';
+            $namaPemilik = isset($data[2]) ? $sanitizeCsvCell((string) $data[2]) : 'Warga '.$nomorUnit;
+            $nomorWa = isset($data[3]) ? $sanitizeCsvCell((string) $data[3]) : '0812'.rand(10000000, 99999999);
+            $statusHuni = isset($data[4]) && strtolower(trim((string) $data[4])) === 'kosong' ? 'Kosong' : 'Dihuni';
 
             $cleanBlokKey = strtolower(trim(str_replace('blok', '', $blokName)));
             $blok = $allBloks->get($cleanBlokKey);
 
-            if (! $blok && preg_match('/^([a-fA-F])/i', $nomorUnit, $matches)) {
-                $blok = $allBloks->get(strtolower($matches[1]));
+            if (! $blok) {
+                if (preg_match('/^ruko/i', $nomorUnit) === 1 || $cleanBlokKey === 'ruko') {
+                    $blok = $allBloks->get('ruko');
+                    if (! $blok) {
+                        $blok = BlokHunian::firstOrCreate(
+                            ['nama_blok' => 'Ruko'],
+                            ['keterangan_wilayah' => 'Area Ruko Perumahan Grand Sulawesi Parepare']
+                        );
+                        $allBloks->put('ruko', $blok);
+                    }
+                } elseif (preg_match('/^([a-zA-Z])[\s.\-\d]/', $nomorUnit, $matches) === 1) {
+                    $letterUpper = strtoupper($matches[1]);
+                    $letterKey = strtolower($letterUpper);
+                    $blok = $allBloks->get($letterKey);
+                    if (! $blok) {
+                        $blok = BlokHunian::firstOrCreate(
+                            ['nama_blok' => 'Blok '.$letterUpper],
+                            ['keterangan_wilayah' => 'Perumahan Grand Sulawesi Parepare - Blok '.$letterUpper]
+                        );
+                        $allBloks->put($letterKey, $blok);
+                    }
+                }
             }
 
             if (! $blok) {
@@ -1569,14 +1606,14 @@ class DashboardController extends Controller
      */
     public function storeTarif(Request $request)
     {
-        $request->validate([
-            'blok_konsumsi' => 'required|string',
-            'batas_bawah' => 'required|numeric',
-            'batas_atas' => 'nullable|numeric',
-            'tarif_per_m3' => 'required|numeric',
+        $validated = $request->validate([
+            'blok_konsumsi' => ['required', 'string', 'max:100'],
+            'batas_bawah' => ['required', 'numeric', 'min:0'],
+            'batas_atas' => ['nullable', 'numeric', 'gte:batas_bawah'],
+            'tarif_per_m3' => ['required', 'numeric', 'min:0'],
         ]);
 
-        TarifAir::create($request->all());
+        TarifAir::create($validated);
 
         AuditLog::create([
             'user_id' => Auth::id(),
@@ -1699,6 +1736,10 @@ class DashboardController extends Controller
     {
         $petugas = User::findOrFail($id);
 
+        if (! $petugas->hasRole('petugas')) {
+            abort(403, 'Target akun bukan petugas lapangan.');
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|max:255',
@@ -1754,6 +1795,10 @@ class DashboardController extends Controller
     {
         $petugas = User::findOrFail($id);
 
+        if (! $petugas->hasRole('petugas')) {
+            abort(403, 'Target akun bukan petugas lapangan.');
+        }
+
         if ($petugas->id === Auth::id()) {
             return redirect()->route('admin.master', ['tab' => 'petugas'])
                 ->with('error', 'Anda tidak dapat menonaktifkan akun yang sedang digunakan.');
@@ -1761,6 +1806,10 @@ class DashboardController extends Controller
 
         $petugas->is_active = ! (bool) ($petugas->is_active ?? true);
         $petugas->save();
+
+        if (! $petugas->is_active && Schema::hasTable('sessions')) {
+            DB::table('sessions')->where('user_id', $petugas->id)->delete();
+        }
 
         $statusStr = $petugas->is_active ? 'diaktifkan kembali' : 'dinonaktifkan';
 
@@ -1781,6 +1830,10 @@ class DashboardController extends Controller
     public function destroyPetugas(Request $request, int|string $id)
     {
         $petugas = User::findOrFail($id);
+
+        if (! $petugas->hasRole('petugas')) {
+            abort(403, 'Target akun bukan petugas lapangan.');
+        }
 
         if ($petugas->id === Auth::id()) {
             return redirect()->route('admin.master', ['tab' => 'petugas'])
@@ -2005,16 +2058,26 @@ class DashboardController extends Controller
     public function updateProfile(Request $request)
     {
         $user = Auth::user();
+        $isChangingPassword = $request->filled('password');
+        $isChangingEmail = trim((string) $request->input('email', '')) !== (string) $user->email;
 
-        $validated = $request->validate([
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'max:255', 'unique:users,email,'.$user->id],
-            'password' => ['nullable', 'string', 'min:6', 'confirmed'],
-        ], [
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+        ];
+
+        if ($isChangingPassword || $isChangingEmail) {
+            $rules['current_password'] = ['required', 'current_password'];
+        }
+
+        $validated = $request->validate($rules, [
             'name.required' => 'Nama / Username wajib diisi.',
             'email.required' => 'Email login wajib diisi.',
             'email.unique' => 'Email / username tersebut sudah digunakan akun lain.',
-            'password.min' => 'Password baru minimal 6 karakter.',
+            'current_password.required' => 'Password saat ini wajib diisi untuk mengubah email atau password.',
+            'current_password.current_password' => 'Password saat ini tidak sesuai.',
+            'password.min' => 'Password baru minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
         ]);
 
@@ -2022,7 +2085,7 @@ class DashboardController extends Controller
         $user->email = $validated['email'];
         $passwordChanged = false;
 
-        if ($request->filled('password')) {
+        if ($isChangingPassword) {
             $user->password = Hash::make($validated['password']);
             $passwordChanged = true;
         }

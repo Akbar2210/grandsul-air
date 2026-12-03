@@ -51,11 +51,11 @@
     unpaidByUnit: {{ Js::from($unpaidByUnit) }},
     currentUnitId: {{ $initialUnitId }},
     selectedIds: {{ Js::from($initialSelectedIds) }},
-    currentUnit: '{{ $selectedTagihan?->unit->nomor_rumah ?? '—' }}',
-    currentWarga: '{{ addslashes($selectedTagihan?->unit->nama_pemilik ?? 'Pilih salah satu tagihan') }}',
-    currentBlok: '{{ addslashes($selectedTagihan?->unit->blok->nama_blok ?? '—') }}',
-    currentKode: '{{ $initialActiveBill['kode'] ?? $formatBillCode($selectedTagihan) }}',
-    currentPeriode: '{{ $initialActiveBill['periode'] ?? $formatBillPeriode($selectedTagihan) }}',
+    currentUnit: {{ Js::from($selectedTagihan?->unit->nomor_rumah ?? '—') }},
+    currentWarga: {{ Js::from($selectedTagihan?->unit->nama_pemilik ?? 'Pilih salah satu tagihan') }},
+    currentBlok: {{ Js::from($selectedTagihan?->unit->blok->nama_blok ?? '—') }},
+    currentKode: {{ Js::from($initialActiveBill['kode'] ?? $formatBillCode($selectedTagihan)) }},
+    currentPeriode: {{ Js::from($initialActiveBill['periode'] ?? $formatBillPeriode($selectedTagihan)) }},
     currentPokok: {{ (float) ($initialActiveBill['pokok'] ?? $selectedTagihan?->total_tagihan ?? 0) }},
     currentDenda: {{ (float) ($initialActiveBill['denda'] ?? ($selectedTagihan ? $selectedTagihan->getDendaEfektif() : 0)) }},
     currentTotal: {{ (float) ($initialActiveBill['total'] ?? ($selectedTagihan ? $selectedTagihan->getSisaKewajiban() : 0)) }},
@@ -498,7 +498,7 @@
                         @endphp
                         <tr class="transition-colors cursor-pointer select-none"
                             :class="selectedIds.includes('{{ $b->id }}') ? 'bg-[#EFF6FF]/60' : 'hover:bg-[#F8FAFC]'"
-                            x-show="matchesSearch('{{ strtolower($b->unit->nomor_rumah) }}', '{{ strtolower(addslashes($b->unit->nama_pemilik)) }}')"
+                            x-show="matchesSearch({{ Js::from(strtolower((string) $b->unit->nomor_rumah)) }}, {{ Js::from(strtolower((string) $b->unit->nama_pemilik)) }})"
                             @click="pickBill({{ Js::from($billPayload) }})">
                             <td class="py-3.5 px-4 whitespace-nowrap">
                                 <span class="font-mono font-bold text-xs text-[#0F172A] tabular-nums block">
