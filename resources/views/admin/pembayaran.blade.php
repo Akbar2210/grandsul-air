@@ -433,6 +433,16 @@
                     <div class="flex-1 min-w-0">
                         <p class="text-xs font-bold text-[#15803D]">Pembayaran berhasil</p>
                         <p class="text-[11px] text-[#166534] mt-0.5">{{ session('pembayaran_success') }}</p>
+                        @if(session('pembayaran_nota_prompt') && ! empty(session('pembayaran_nota_prompt')['notas']))
+                            <div class="mt-2 flex flex-wrap gap-1.5">
+                                @foreach(session('pembayaran_nota_prompt')['notas'] as $notaItem)
+                                    <a href="{{ $notaItem['url'] }}" target="_blank"
+                                       class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-[10px] font-bold">
+                                        Cetak Nota {{ $notaItem['periode'] }}
+                                    </a>
+                                @endforeach
+                            </div>
+                        @endif
                     </div>
                 </div>
                 @endif
@@ -561,7 +571,6 @@
         <div x-data="{ open: true }"
              x-show="open"
              x-on:keydown.escape.window="open = false"
-             x-cloak
              class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/60 backdrop-blur-xs">
             <div @click.outside="open = false"
                  class="w-full max-w-md bg-white rounded-2xl border border-[#CBD5E1] shadow-xl overflow-hidden">
