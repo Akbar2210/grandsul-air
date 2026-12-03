@@ -675,6 +675,7 @@ class DashboardController extends Controller
             'unit_id' => $unit->id,
         ])->with([
             'success' => $msg,
+            'just_recorded_status' => $statusVerifikasi,
             'just_recorded_unit_id' => $unit->id,
             'next_unit_id' => $nextUnit?->id,
             'next_unit_nomor' => $nextUnit?->nomor_rumah,
