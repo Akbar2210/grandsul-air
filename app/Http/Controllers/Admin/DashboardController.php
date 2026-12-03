@@ -824,8 +824,10 @@ class DashboardController extends Controller
             $sudahDibayar = $tagihan->getTotalTerbayar();
             $totalKewajiban = (float) $tagihan->total_tagihan + $dendaEfektif;
 
-            DB::transaction(function () use ($tagihan, $jumlahBayar, $metodeBayar, $tglBayar, $dendaEfektif, $sudahDibayar, $totalKewajiban): void {
-                Pembayaran::create([
+            $createdPembayaran = null;
+
+            DB::transaction(function () use ($tagihan, $jumlahBayar, $metodeBayar, $tglBayar, $dendaEfektif, $sudahDibayar, $totalKewajiban, &$createdPembayaran): void {
+                $createdPembayaran = Pembayaran::create([
                     'tagihan_id' => $tagihan->id,
                     'jumlah_bayar' => $jumlahBayar,
                     'metode_bayar' => $metodeBayar,
@@ -862,9 +864,23 @@ class DashboardController extends Controller
                 ? " Masih tersisa {$sisaBulanLain->count()} bulan tunggakan lainnya pada unit ini."
                 : '';
 
+            $notaPrompt = [
+                'unit' => $unit->nomor_rumah,
+                'warga' => $unit->nama_pemilik,
+                'total' => $jumlahBayar,
+                'metode' => $metodeBayar,
+                'status' => strtoupper((string) $tagihan->status_bayar),
+                'notas' => $createdPembayaran ? [[
+                    'id' => $createdPembayaran->id,
+                    'periode' => $periodeLabel,
+                    'url' => route('admin.nota.cetak', $createdPembayaran->id),
+                ]] : [],
+            ];
+
             return redirect()
                 ->route('admin.pembayaran')
-                ->with('pembayaran_success', "Pembayaran periode {$periodeLabel} untuk Unit {$unit->nomor_rumah} berhasil dicatat dengan status ".strtoupper($tagihan->status_bayar).'.'.$sisaNote);
+                ->with('pembayaran_success', "Pembayaran periode {$periodeLabel} untuk Unit {$unit->nomor_rumah} berhasil dicatat dengan status ".strtoupper($tagihan->status_bayar).'.'.$sisaNote)
+                ->with('pembayaran_nota_prompt', $notaPrompt);
         }
 
         // Pembayaran beberapa bulan / sekaligus
@@ -880,14 +896,15 @@ class DashboardController extends Controller
 
         $totalDendaDibayar = 0.0;
         $periodeLabels = [];
+        $createdNotas = [];
 
-        DB::transaction(function () use ($bills, $metodeBayar, $tglBayar, $now, &$totalDendaDibayar, &$periodeLabels): void {
+        DB::transaction(function () use ($bills, $metodeBayar, $tglBayar, $now, &$totalDendaDibayar, &$periodeLabels, &$createdNotas): void {
             foreach ($bills as $bill) {
                 $dendaEfektif = $bill->getDendaEfektif($now);
                 $sisaBill = $bill->getSisaKewajiban($now);
                 $totalDendaDibayar += $dendaEfektif;
 
-                Pembayaran::create([
+                $pembayaran = Pembayaran::create([
                     'tagihan_id' => $bill->id,
                     'jumlah_bayar' => $sisaBill,
                     'metode_bayar' => $metodeBayar,
@@ -899,9 +916,16 @@ class DashboardController extends Controller
                 $bill->status_bayar = 'lunas';
                 $bill->save();
 
-                $periodeLabels[] = preg_match('/^\d{4}-\d{2}$/', (string) $bill->priode) === 1
+                $label = preg_match('/^\d{4}-\d{2}$/', (string) $bill->priode) === 1
                     ? Carbon::createFromFormat('Y-m', (string) $bill->priode)->translatedFormat('M Y')
                     : (string) $bill->priode;
+
+                $periodeLabels[] = $label;
+                $createdNotas[] = [
+                    'id' => $pembayaran->id,
+                    'periode' => $label,
+                    'url' => route('admin.nota.cetak', $pembayaran->id),
+                ];
             }
         });
 
@@ -925,7 +949,15 @@ class DashboardController extends Controller
 
         return redirect()
             ->route('admin.pembayaran', $redirectParams)
-            ->with('pembayaran_success', "Pembayaran sekaligus {$bills->count()} bulan ({$daftarPeriodeStr}) untuk Unit {$unit->nomor_rumah} sebesar Rp ".number_format($totalKewajibanTerpilih, 0, ',', '.').' berhasil dicatat (LUNAS).');
+            ->with('pembayaran_success', "Pembayaran sekaligus {$bills->count()} bulan ({$daftarPeriodeStr}) untuk Unit {$unit->nomor_rumah} sebesar Rp ".number_format($totalKewajibanTerpilih, 0, ',', '.').' berhasil dicatat (LUNAS).')
+            ->with('pembayaran_nota_prompt', [
+                'unit' => $unit->nomor_rumah,
+                'warga' => $unit->nama_pemilik,
+                'total' => $totalKewajibanTerpilih,
+                'metode' => $metodeBayar,
+                'status' => 'LUNAS',
+                'notas' => $createdNotas,
+            ]);
     }
 
     /**

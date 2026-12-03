@@ -89,9 +89,11 @@ class GrandSulawesiRealDataSeederTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'petugas.prod@grandsul.web.id']);
         $this->assertDatabaseHas('tarif_airs', ['id' => $tarif->id, 'tarif_per_m3' => 2500]);
 
-        // Data dummy dan tagihan lama bersih, tidak membuat tagihan dummy baru
+        // Data dummy bersih; tagihan belum lunas resmi diterbitkan untuk Nov 2026 (702) & Des 2026 (241)
         $this->assertDatabaseMissing('unit_hunians', ['nomor_rumah' => 'DUMMY-01']);
-        $this->assertSame(0, Tagihan::count());
+        $this->assertSame(702, Tagihan::where('priode', '2026-11')->where('status_bayar', 'belum_lunas')->count());
+        $this->assertSame(241, Tagihan::where('priode', '2026-12')->where('status_bayar', 'belum_lunas')->count());
+        $this->assertSame(943, Tagihan::count());
         $this->assertSame(0, Pembayaran::count());
 
         // 13 blok resmi & 716 unit hunian real unik
@@ -148,6 +150,133 @@ class GrandSulawesiRealDataSeederTest extends TestCase
         $response->assertOk();
         $response->assertSee('I-29');
         $response->assertSee('HASMA MARWAN');
+
+        // A-16 memiliki tagihan belum lunas untuk Nov & Des 2026; I-29 hanya Nov 2026
+        $this->assertDatabaseHas('tagihans', [
+            'unit_id' => $unitA16->id,
+            'priode' => '2026-11',
+            'volume_pemakaian' => 24,
+            'status_bayar' => 'belum_lunas',
+        ]);
+        $this->assertDatabaseHas('tagihans', [
+            'unit_id' => $unitA16->id,
+            'priode' => '2026-12',
+            'volume_pemakaian' => 24,
+            'status_bayar' => 'belum_lunas',
+        ]);
+        $this->assertDatabaseHas('tagihans', [
+            'unit_id' => $unitI29->id,
+            'priode' => '2026-11',
+            'volume_pemakaian' => 24,
+            'status_bayar' => 'belum_lunas',
+        ]);
+        $this->assertDatabaseMissing('tagihans', [
+            'unit_id' => $unitI29->id,
+            'priode' => '2026-12',
+        ]);
+    }
+
+    public function test_payment_offers_print_choice_and_qr_ttd_verification_shows_signature_only_when_valid(): void
+    {
+        $adminRole = Role::create(['name' => 'admin']);
+        $petugasRole = Role::create(['name' => 'petugas']);
+
+        $admin = User::create([
+            'name' => 'Admin Kasir',
+            'email' => 'kasir@grandsul.web.id',
+            'password' => Hash::make('rahasia123'),
+            'is_active' => true,
+        ]);
+        $admin->syncRoles([$adminRole]);
+
+        $petugas = User::create([
+            'name' => 'Petugas Kasir',
+            'email' => 'petugas.kasir@grandsul.web.id',
+            'password' => Hash::make('rahasia123'),
+            'is_active' => true,
+        ]);
+        $petugas->syncRoles([$petugasRole]);
+
+        $blok = BlokHunian::create(['nama_blok' => 'Blok A']);
+        $unit = UnitHunian::create([
+            'blok_id' => $blok->id,
+            'nomor_rumah' => 'A-16',
+            'nama_pemilik' => 'MARSYUKI MANSUR',
+            'nomor_wa' => '-',
+            'status_huni' => 'Dihuni',
+        ]);
+        $tarif = TarifAir::create([
+            'blok_konsumsi' => '0 - 10 m³',
+            'batas_bawah' => 0,
+            'batas_atas' => 10,
+            'tarif_per_m3' => 2000,
+        ]);
+        $bacaan = BacaanMeter::create([
+            'unit_id' => $unit->id,
+            'user_id' => $petugas->id,
+            'foto_meter' => 'sample_meter.jpg',
+            'bulan' => 12,
+            'tahun' => 2026,
+            'angka_meter_bulanlalu' => 1543,
+            'angka_meter' => 1553,
+            'status_verifikasi' => 'valid',
+        ]);
+        $tagihan = Tagihan::create([
+            'unit_id' => $unit->id,
+            'bacaan_meter_id' => $bacaan->id,
+            'tarif_id' => $tarif->id,
+            'priode' => '2026-12',
+            'volume_pemakaian' => 10,
+            'denda' => 0,
+            'biaya_admin' => 11000,
+            'jumlah_tunggakan' => 0,
+            'total_tagihan' => 31000,
+            'status_bayar' => 'belum_lunas',
+            'tgl_terbit' => '2026-12-01',
+            'tgl_jatuh_tempo' => '2026-12-20',
+        ]);
+
+        // 1. Catat pembayaran -> harus muncul prompt pilihan cetak nota atau tidak
+        $payResponse = $this->actingAs($admin)
+            ->followingRedirects()
+            ->post(route('admin.pembayaran.store'), [
+                'tagihan_id' => $tagihan->id,
+                'tagihan_ids' => [$tagihan->id],
+                'jumlah_bayar' => 31000,
+                'metode_bayar' => 'Tunai',
+                'tgl_bayar' => '2026-12-04',
+            ]);
+
+        $payResponse->assertOk();
+        $payResponse->assertSee('Apakah Anda ingin mencetak Nota Kriptografis sekarang?');
+        $payResponse->assertSee('Ya, Cetak Nota');
+        $payResponse->assertSee('Tidak, Lanjut Pembayaran');
+
+        $pembayaran = Pembayaran::where('tagihan_id', $tagihan->id)->firstOrFail();
+
+        // 2. Halaman cetak nota menempatkan QR Code tepat pada bagian TTD
+        $notaResponse = $this->actingAs($admin)->get(route('admin.nota.cetak', $pembayaran->id));
+        $notaResponse->assertOk();
+        $notaResponse->assertSee('TTD DIGITAL RSA-2048');
+        $notaResponse->assertSee('Ttd.');
+
+        // Ekstrak URL verifikasi QR dari halaman nota
+        preg_match('/href="([^"]*verifikasi-nota[^"]*)"/', $notaResponse->getContent(), $matches);
+        $this->assertNotEmpty($matches[1] ?? null, 'URL verifikasi QR tidak ditemukan pada halaman nota.');
+        $verifyUrl = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
+
+        // 3. Scan QR valid -> harus menampilkan gambar TTD pengelola
+        $validScan = $this->get($verifyUrl);
+        $validScan->assertOk();
+        $validScan->assertSee('Tanda Tangan Digital Terenkripsi');
+        $validScan->assertSee('images/ttd-pengelola.png');
+
+        // 4. Scan QR palsu / dimodifikasi -> TIDAK boleh menampilkan gambar TTD
+        $tamperedUrl = preg_replace('/hash=[a-f0-9]{64}/i', 'hash='.str_repeat('0', 64), $verifyUrl);
+        $invalidScan = $this->get($tamperedUrl);
+        $invalidScan->assertOk();
+        $invalidScan->assertDontSee('images/ttd-pengelola.png');
+        $invalidScan->assertSee('Tanda tangan digital tidak ditampilkan');
     }
 
     public function test_admin_csv_import_supports_blocks_beyond_f_and_ruko(): void

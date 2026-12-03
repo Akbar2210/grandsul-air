@@ -6,6 +6,7 @@ use App\Models\BlokHunian;
 use App\Models\TarifAir;
 use App\Models\UnitHunian;
 use App\Models\User;
+use App\Services\BatchProcessing\BatchTagihanService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -151,12 +152,21 @@ class GrandSulawesiRealDataSeeder extends Seeder
             }
         });
 
+        // 4. Terbitkan tagihan belum lunas resmi untuk periode November 2026 & Desember 2026
+        //    menggunakan mesin BatchTagihanService (tarif progresif + biaya admin Rp 11.000)
+        /** @var BatchTagihanService $batchTagihanService */
+        $batchTagihanService = app(BatchTagihanService::class);
+        $batchNov = $batchTagihanService->executeBatchBilling('2026-11');
+        $batchDes = $batchTagihanService->executeBatchBilling('2026-12');
+
         if ($this->command !== null) {
             $this->command->info(sprintf(
-                'GrandSulawesiRealDataSeeder selesai: %d blok, %d unit hunian real, %d riwayat bacaan meter 2026 (0 tagihan dummy).',
+                'GrandSulawesiRealDataSeeder selesai: %d blok, %d unit hunian real, %d riwayat bacaan meter 2026, %d tagihan Nov 2026 + %d tagihan Des 2026 (belum lunas).',
                 count(self::REAL_BLOCKS),
                 count($parsed['units']),
-                count($parsed['readings'])
+                count($parsed['readings']),
+                $batchNov['new_bills_count'],
+                $batchDes['new_bills_count']
             ));
         }
     }

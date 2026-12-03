@@ -3,7 +3,10 @@
 <head>
     @php
         $tagihan = $tagihan ?? $pembayaran->tagihan;
-        $kodeNota = 'TGH-2611-' . str_pad((string) $tagihan->id, 4, '0', STR_PAD_LEFT);
+        $priodeYm = preg_match('/^\d{4}-\d{2}$/', (string) $tagihan->priode) === 1
+            ? substr((string) $tagihan->priode, 2, 2).substr((string) $tagihan->priode, 5, 2)
+            : now()->format('ym');
+        $kodeNota = 'TGH-'.$priodeYm.'-'.str_pad((string) $tagihan->id, 4, '0', STR_PAD_LEFT);
         $isLunas = ($tagihan->status_bayar === 'lunas');
     @endphp
     <meta charset="utf-8">
@@ -252,11 +255,11 @@
                 </div>
             </div>
 
-            {{-- 4. BAGIAN BAWAH: STAND METER + TTD ADMIN (KIRI), QR VERIFIKASI RSA-2048 (TENGAH), TOTAL BAYAR (KANAN) --}}
+            {{-- 4. BAGIAN BAWAH: STAND METER + STATUS (KIRI), TTD DIGITAL BER-QR RSA-2048 (TENGAH), TOTAL BAYAR (KANAN) --}}
             <div class="flex flex-row gap-3 items-start pt-1 w-full">
 
-                {{-- Kolom Kiri: Stand Meter & Tanda Tangan Admin --}}
-                <div class="w-[32%] space-y-1.5">
+                {{-- Kolom Kiri: Stand Meter & Info Kriptografi Nota --}}
+                <div class="w-[34%] space-y-2">
                     <table class="nota-table text-center">
                         <thead>
                             <tr>
@@ -274,28 +277,37 @@
                         </tbody>
                     </table>
 
-                    <div class="pt-1 text-center text-[10px] leading-snug">
-                        <p>Ttd.</p>
-                        <div class="h-6"></div>
-                        <p class="font-bold underline">Admin</p>
-                        <p>PT. Arista Jaya</p>
+                    <div class="border border-[#334155] bg-[#F8FAFC] p-2 text-[9px] leading-relaxed text-[#1E293B] space-y-0.5">
+                        <div class="flex justify-between gap-2">
+                            <span>No. Nota</span>
+                            <strong class="text-[#0F172A]">{{ $kodeNota }}</strong>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span>Status</span>
+                            <strong class="text-[#0F172A]">{{ $isLunas ? 'LUNAS ('.($pembayaran->metode_bayar ?? 'Tunai').')' : 'BELUM DIBAYAR' }}</strong>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span>Jatuh Tempo</span>
+                            <strong class="text-[#0F172A]">{{ \Carbon\Carbon::parse($tagihan->tgl_jatuh_tempo)->format('d/m/Y') }}</strong>
+                        </div>
+                        <div class="pt-0.5 border-t border-[#CBD5E1] text-[7.5px] text-[#475569] break-all">
+                            SHA256: {{ substr($hashSha256, 0, 20) }}...
+                        </div>
                     </div>
                 </div>
 
-                {{-- Kolom Tengah: PENEMPATAN QR CODE VERIFIKASI KRIPTOGRAFIS RSA-2048 --}}
-                <div class="w-[26%] flex flex-col items-center justify-center text-center border border-[#334155] p-1.5 bg-[#F8FAFC]">
-                    <span class="text-[8px] font-bold uppercase tracking-wider text-[#0F172A] mb-0.5">
-                        VERIFIKASI QR RSA-2048
-                    </span>
-                    <a href="{{ $qrPayload }}" target="_blank" title="Buka tautan verifikasi QR Code" class="block w-20 h-20 bg-white p-1 border border-[#CBD5E1] [&>svg]:w-full [&>svg]:h-full hover:border-[#2563EB] transition-colors">
+                {{-- Kolom Tengah: KOLOM TANDA TANGAN DIGITAL (QR CODE RSA-2048 TEPAT DI POSISI TTD) --}}
+                <div class="w-[24%] flex flex-col items-center justify-center text-center px-1.5 py-0.5">
+                    <p class="text-[10px] font-bold text-[#0F172A] leading-tight">Ttd.</p>
+                    <a href="{{ $qrPayload }}" target="_blank" title="Scan QR untuk verifikasi & melihat tanda tangan digital"
+                       class="mt-1 mb-1 block w-[82px] h-[82px] bg-white p-1 border border-[#334155] [&>svg]:w-full [&>svg]:h-full hover:border-[#2563EB] transition-colors">
                         {!! $qrSvg !!}
                     </a>
-                    <span class="text-[7.5px] font-bold text-[#0F172A] mt-1">
-                        {{ $isLunas ? 'LUNAS' : 'TAGIHAN RESMI' }} • {{ $kodeNota }}
+                    <span class="text-[7px] font-bold uppercase tracking-wider text-[#334155] leading-tight">
+                        TTD DIGITAL RSA-2048
                     </span>
-                    <span class="text-[7px] text-[#475569] break-all leading-tight mt-0.5">
-                        SHA256: {{ substr($hashSha256, 0, 14) }}...
-                    </span>
+                    <p class="text-[10px] font-bold underline text-[#0F172A] mt-1 leading-tight">Admin</p>
+                    <p class="text-[9px] text-[#334155] leading-tight">PT. Arista Jaya</p>
                 </div>
 
                 {{-- Kolom Kanan: Ringkasan Total Bayar & Denda --}}
@@ -325,10 +337,9 @@
                         </tbody>
                     </table>
 
-                    <div class="text-[9px] text-[#334155] flex items-center justify-between pt-0.5">
-                        <span>Status: <strong>{{ $isLunas ? 'LUNAS (' . ($pembayaran->metode_bayar ?? 'Tunai') . ')' : 'BELUM DIBAYAR' }}</strong></span>
-                        <span>Jatuh Tempo: <strong>{{ \Carbon\Carbon::parse($tagihan->tgl_jatuh_tempo)->format('d/m/Y') }}</strong></span>
-                    </div>
+                    <p class="text-[8px] text-[#475569] leading-snug text-right">
+                        * Nota ini ditandatangani secara elektronik (RSA-2048 + SHA-256). Pindai QR pada kolom <strong>Ttd.</strong> untuk melihat tanda tangan &amp; validasi keaslian nota.
+                    </p>
                 </div>
 
             </div>

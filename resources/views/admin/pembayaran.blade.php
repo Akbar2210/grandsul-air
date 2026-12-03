@@ -555,5 +555,79 @@
 
     </div>
 
+    {{-- ==================== MODAL PILIHAN CETAK NOTA SETELAH PEMBAYARAN ==================== --}}
+    @if(session('pembayaran_nota_prompt') && ! empty(session('pembayaran_nota_prompt')['notas']))
+        @php $notaPrompt = session('pembayaran_nota_prompt'); @endphp
+        <div x-data="{ open: true }"
+             x-show="open"
+             x-on:keydown.escape.window="open = false"
+             x-cloak
+             class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/60 backdrop-blur-xs">
+            <div @click.outside="open = false"
+                 class="w-full max-w-md bg-white rounded-2xl border border-[#CBD5E1] shadow-xl overflow-hidden">
+                <div class="px-6 py-5 text-center border-b border-[#F1F5F9] bg-[#F0FDF4]">
+                    <div class="w-12 h-12 mx-auto rounded-full bg-[#16A34A] text-white flex items-center justify-center shadow-sm">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
+                        </svg>
+                    </div>
+                    <h3 class="mt-3 text-base font-extrabold text-[#166534]">Pembayaran Berhasil Dicatat</h3>
+                    <p class="mt-1 text-xs text-[#15803D]">
+                        Unit <strong>{{ $notaPrompt['unit'] }}</strong> ({{ $notaPrompt['warga'] }}) •
+                        <strong>Rp {{ number_format((float) $notaPrompt['total'], 0, ',', '.') }}</strong> ({{ $notaPrompt['metode'] }})
+                    </p>
+                </div>
+
+                <div class="p-6 space-y-4">
+                    <div class="text-center">
+                        <p class="text-sm font-bold text-[#0F172A]">Apakah Anda ingin mencetak Nota Kriptografis sekarang?</p>
+                        <p class="mt-1 text-xs text-[#64748B]">Nota dilengkapi QR Tanda Tangan Digital terenkripsi RSA-2048 &amp; SHA-256. Anda juga bisa mencetaknya kapan saja lewat menu Riwayat Pembayaran.</p>
+                    </div>
+
+                    @if(count($notaPrompt['notas']) === 1)
+                        @php $singleNota = $notaPrompt['notas'][0]; @endphp
+                        <div class="flex flex-col sm:flex-row gap-2.5">
+                            <a href="{{ $singleNota['url'] }}"
+                               target="_blank"
+                               @click="open = false"
+                               class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold shadow-xs transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/>
+                                </svg>
+                                <span>Ya, Cetak Nota ({{ $singleNota['periode'] }})</span>
+                            </a>
+                            <button type="button"
+                                    @click="open = false"
+                                    class="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#334155] text-xs font-bold cursor-pointer transition-colors">
+                                Tidak, Lanjut Pembayaran
+                            </button>
+                        </div>
+                    @else
+                        <div class="space-y-2">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-[#475569]">Pilih Nota Periode yang Ingin Dicetak:</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                @foreach($notaPrompt['notas'] as $itemNota)
+                                    <a href="{{ $itemNota['url'] }}"
+                                       target="_blank"
+                                       class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold shadow-xs transition-colors">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/>
+                                        </svg>
+                                        <span>Cetak {{ $itemNota['periode'] }}</span>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                        <button type="button"
+                                @click="open = false"
+                                class="w-full inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#334155] text-xs font-bold cursor-pointer transition-colors">
+                            Tidak, Selesai &amp; Lanjut Pembayaran
+                        </button>
+                    @endif
+                </div>
+            </div>
+        </div>
+    @endif
+
 </div>
 @endsection
