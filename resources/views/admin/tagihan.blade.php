@@ -5,29 +5,149 @@
 @section('page-subtitle', 'Proses tagihan massal bertarif progresif secara asinkron')
 
 @section('page-actions')
-<form action="{{ route('admin.tagihan.batch') }}" method="POST">
-    @csrf
-    <input type="hidden" name="periode" value="{{ $selectedPeriode ?: now()->format('Y-m') }}">
-    <button type="submit" class="btn-cyan-cta px-4 py-2.5 text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer">
-        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/>
+<div class="flex flex-wrap items-center gap-2">
+    <button type="button"
+            onclick="window.dispatchEvent(new CustomEvent('open-manual-tagihan-modal'))"
+            class="px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer transition-colors">
+        <svg class="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
         </svg>
-        <span>Proses Tagihan (Batch)</span>
+        <span>Tambah Tunggakan Manual</span>
     </button>
-</form>
+
+    <form action="{{ route('admin.tagihan.batch') }}" method="POST">
+        @csrf
+        <input type="hidden" name="periode" value="{{ $selectedPeriode ?: now()->format('Y-m') }}">
+        <button type="submit" class="btn-cyan-cta px-4 py-2.5 text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer">
+            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/>
+            </svg>
+            <span>Proses Tagihan (Batch)</span>
+        </button>
+    </form>
+</div>
 @endsection
 
 @section('content')
-<div class="space-y-5">
+@php
+    $nowCarbon = now();
+    $defaultManualDate = $nowCarbon->copy()->subMonths(2);
+    $unitOptions = $allUnits->map(fn ($u) => [
+        'id' => (int) $u->id,
+        'nomor' => (string) $u->nomor_rumah,
+        'pemilik' => (string) $u->nama_pemilik,
+        'blok' => (string) ($u->blok->nama_blok ?? 'Blok'),
+        'label' => $u->nomor_rumah.' — '.$u->nama_pemilik.' ('.($u->blok->nama_blok ?? 'Blok').')',
+    ])->values()->all();
+    $tarifTierPayload = $tarifTiers->map(fn ($tier) => [
+        'batas_bawah' => (int) $tier->batas_bawah,
+        'batas_atas' => $tier->batas_atas !== null ? (int) $tier->batas_atas : null,
+        'tarif_per_m3' => (float) $tier->tarif_per_m3,
+    ])->values()->all();
+    $namaBulanList = [
+        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+        5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+        9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+    ];
+@endphp
+<div class="space-y-5"
+     x-data="{
+        manualModalOpen: {{ $errors->has('unit_id') || $errors->has('bulan') || $errors->has('tahun') || $errors->has('total_tagihan') ? 'true' : 'false' }},
+        units: {{ Js::from($unitOptions) }},
+        tiers: {{ Js::from($tarifTierPayload) }},
+        unitFilter: '',
+        selectedUnitId: '{{ old('unit_id', $unitOptions[0]['id'] ?? '') }}',
+        manualBulan: {{ (int) old('bulan', $defaultManualDate->month) }},
+        manualTahun: {{ (int) old('tahun', $defaultManualDate->year) }},
+        manualVolume: '{{ old('volume_pemakaian', '') }}',
+        manualNominal: '{{ old('total_tagihan', '') }}',
+        nowYear: {{ (int) $nowCarbon->year }},
+        nowMonth: {{ (int) $nowCarbon->month }},
 
-    {{-- ==================== FILTER BAR (BLOK & PENCARIAN) ==================== --}}
+        get filteredUnits() {
+            const q = this.unitFilter.toLowerCase().trim();
+            if (!q) return this.units;
+            return this.units.filter(u =>
+                u.nomor.toLowerCase().includes(q) ||
+                u.pemilik.toLowerCase().includes(q) ||
+                u.blok.toLowerCase().includes(q)
+            );
+        },
+
+        get selisihBulan() {
+            const diff = ((this.nowYear - Number(this.manualTahun || this.nowYear)) * 12) + (this.nowMonth - Number(this.manualBulan || this.nowMonth));
+            return Math.max(0, diff);
+        },
+
+        get estimasiDenda() {
+            return this.selisihBulan >= 2 ? 10000 : 0;
+        },
+
+        hitungProgresif(vol) {
+            const v = Math.max(0, Math.round(Number(vol || 0)));
+            let covered = 0;
+            let hargaAir = 0;
+            let hasOpen = false;
+            const list = this.tiers.length ? this.tiers : [
+                { batas_bawah: 0, batas_atas: 10, tarif_per_m3: 2000 },
+                { batas_bawah: 11, batas_atas: 20, tarif_per_m3: 3000 },
+                { batas_bawah: 21, batas_atas: null, tarif_per_m3: 5000 }
+            ];
+            for (const t of list) {
+                let tv = 0;
+                if (t.batas_atas === null) {
+                    tv = Math.max(0, v - covered);
+                    covered = Math.max(covered, v);
+                    hasOpen = true;
+                } else {
+                    const upper = Math.max(covered, Number(t.batas_atas));
+                    tv = Math.max(0, Math.min(v, upper) - covered);
+                    covered = upper;
+                }
+                hargaAir += tv * Number(t.tarif_per_m3);
+            }
+            if (!hasOpen && v > covered) {
+                hargaAir += (v - covered) * 5000;
+            }
+            return hargaAir + 11000;
+        },
+
+        get estimasiPokok() {
+            if (this.manualNominal !== '' && Number(this.manualNominal) > 0) {
+                return Number(this.manualNominal);
+            }
+            if (this.manualVolume !== '' && Number(this.manualVolume) >= 0) {
+                return this.hitungProgresif(this.manualVolume);
+            }
+            return 0;
+        },
+
+        formatRupiah(n) {
+            return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+        }
+     }"
+     @open-manual-tagihan-modal.window="manualModalOpen = true"
+     @keydown.escape.window="manualModalOpen = false">
+
+    {{-- ==================== FILTER BAR (PERIODE, BLOK & PENCARIAN) ==================== --}}
     <div class="bg-white rounded-xl border border-[#CBD5E1] p-4 sm:p-5 shadow-sm space-y-3.5">
-        <div class="pb-2.5 border-b border-[#F1F5F9]">
+        <div class="pb-2.5 border-b border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-bold text-[#0F172A]">Periode {{ $periodeStr }}</h3>
+            <span class="text-[11px] font-medium text-[#64748B]">Aturan denda: tunggakan ≥ 2 bulan otomatis kena denda <strong class="text-[#DC2626]">Rp 10.000</strong> / tagihan</span>
         </div>
 
         <form method="GET" action="{{ route('admin.tagihan') }}" class="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-end">
-            <div class="sm:col-span-4">
+            <div class="sm:col-span-3">
+                <label class="text-xs font-bold text-[#0F172A] block mb-1">Periode Tagihan</label>
+                <select name="periode" onchange="this.form.submit()" class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] bg-white shadow-xs">
+                    <option value="">Semua periode</option>
+                    @foreach($periodeOptions as $ym => $label)
+                    <option value="{{ $ym }}" {{ $selectedPeriode === $ym ? 'selected' : '' }}>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="sm:col-span-3">
                 <label class="text-xs font-bold text-[#0F172A] block mb-1">Blok Hunian</label>
                 <select name="blok" onchange="this.form.submit()" class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] bg-white shadow-xs">
                     <option value="">Semua blok</option>
@@ -37,7 +157,7 @@
                 </select>
             </div>
 
-            <div class="sm:col-span-6">
+            <div class="sm:col-span-4">
                 <label class="text-xs font-bold text-[#0F172A] block mb-1">Cari Unit / Pemilik</label>
                 <div class="flex gap-2">
                     <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Contoh: A-05 atau Nur Hidayah"
@@ -121,9 +241,22 @@
                             $kodePeriode = preg_match('/^\d{4}-\d{2}$/', (string) $t->priode) === 1
                                 ? substr((string) $t->priode, 2, 2).substr((string) $t->priode, 5, 2)
                                 : '2611';
+                            $labelPeriodeRow = preg_match('/^\d{4}-\d{2}$/', (string) $t->priode) === 1
+                                ? \Carbon\Carbon::createFromFormat('Y-m', (string) $t->priode)->translatedFormat('M Y')
+                                : (string) $t->priode;
+                            $dendaEfektif = $t->getDendaEfektif();
+                            $totalKewajiban = (float) $t->total_tagihan + $dendaEfektif;
                         @endphp
                         <td class="py-3.5 px-5 font-mono font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
-                            {{ $t->kode_tagihan ?? ('TGH-'.$kodePeriode.'-'.str_pad($t->id, 4, '0', STR_PAD_LEFT)) }}
+                            <div>{{ $t->kode_tagihan ?? ('TGH-'.$kodePeriode.'-'.str_pad($t->id, 4, '0', STR_PAD_LEFT)) }}</div>
+                            <div class="mt-0.5 flex items-center gap-1.5 font-sans">
+                                <span class="text-[10px] font-semibold text-[#64748B]">{{ $labelPeriodeRow }}</span>
+                                @if($t->bacaan_meter_id === null)
+                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] text-[9px] font-bold uppercase tracking-wide">
+                                    Manual
+                                </span>
+                                @endif
+                            </div>
                         </td>
                         <td class="py-3.5 px-4 whitespace-nowrap">
                             <span class="font-mono font-bold text-xs text-[#0F172A] tabular-nums">
@@ -137,8 +270,18 @@
                         <td class="py-3.5 px-4 font-mono font-bold text-[#0F172A] tabular-nums whitespace-nowrap">
                             {{ $t->volume_pemakaian }} m³
                         </td>
-                        <td class="py-3.5 px-4 font-mono font-extrabold text-[#0F172A] tabular-nums whitespace-nowrap">
-                            Rp {{ number_format($t->total_tagihan, 0, ',', '.') }}
+                        <td class="py-3.5 px-4 font-mono tabular-nums whitespace-nowrap">
+                            <div class="font-extrabold text-[#0F172A]">
+                                Rp {{ number_format($totalKewajiban, 0, ',', '.') }}
+                            </div>
+                            @if($dendaEfektif > 0)
+                            <div class="mt-0.5 flex items-center gap-1 font-sans">
+                                <span class="text-[10px] text-[#64748B]">Pokok Rp {{ number_format($t->total_tagihan, 0, ',', '.') }}</span>
+                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-[#FEF2F2] text-[#B91C1C] border border-[#FCA5A5] text-[9px] font-bold">
+                                    + Denda Rp {{ number_format($dendaEfektif, 0, ',', '.') }}
+                                </span>
+                            </div>
+                            @endif
                         </td>
                         <td class="py-3.5 px-4 font-mono text-[#64748B] tabular-nums whitespace-nowrap">
                             {{ \Carbon\Carbon::parse($t->tgl_jatuh_tempo)->translatedFormat('d M Y') }}
@@ -183,7 +326,7 @@
                     <tr>
                         <td colspan="8" class="py-12 text-center text-[#64748B]">
                             <p class="font-semibold text-sm">Belum ada data tagihan untuk filter yang dipilih.</p>
-                            <p class="text-xs text-[#94A3B8] mt-1">Tekan tombol "Proses Tagihan (Batch)" di atas untuk memproses tagihan periode berjalan.</p>
+                            <p class="text-xs text-[#94A3B8] mt-1">Tekan tombol "Proses Tagihan (Batch)" atau "Tambah Tunggakan Manual" di atas.</p>
                         </td>
                     </tr>
                     @endforelse
@@ -196,6 +339,109 @@
             {{ $tagihans->links() }}
         </div>
         @endif
+    </div>
+
+    {{-- ==================== MODAL INPUT TUNGGAKAN MANUAL (MIGRASI DATA LAMA) ==================== --}}
+    <div x-show="manualModalOpen"
+         x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/60 backdrop-blur-xs"
+         @click.self="manualModalOpen = false">
+        <div class="bg-white rounded-2xl border border-[#CBD5E1] shadow-2xl w-full max-w-lg overflow-hidden">
+            <div class="px-6 py-4 border-b border-[#F1F5F9] bg-[#F8FAFC] flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-sm font-bold text-[#0F172A]">Tambah Tunggakan Manual (Migrasi Data Lama)</h3>
+                    <p class="text-[11px] text-[#64748B] mt-0.5">Tambahkan tagihan bulan-bulan sebelumnya yang belum dibayar warga</p>
+                </div>
+                <button type="button" @click="manualModalOpen = false" class="p-1.5 rounded-lg text-[#64748B] hover:text-[#0F172A] hover:bg-[#E2E8F0] cursor-pointer transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form action="{{ route('admin.tagihan.manual.store') }}" method="POST" class="p-6 space-y-4 text-xs">
+                @csrf
+
+                <div>
+                    <label class="font-bold text-[#0F172A] block mb-1">Cari & Pilih Unit Hunian <span class="text-[#DC2626]">*</span></label>
+                    <input type="text"
+                           x-model="unitFilter"
+                           placeholder="Ketik nomor rumah atau nama pemilik (misal: A-05)..."
+                           class="w-full px-3.5 py-2 mb-2 rounded-xl border border-[#CBD5E1] text-xs font-medium text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] bg-[#F8FAFC]">
+                    <select name="unit_id" x-model="selectedUnitId" required
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] bg-white">
+                        <template x-for="u in filteredUnits" :key="u.id">
+                            <option :value="String(u.id)" :selected="String(u.id) === String(selectedUnitId)" x-text="u.label"></option>
+                        </template>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="font-bold text-[#0F172A] block mb-1">Bulan Tunggakan <span class="text-[#DC2626]">*</span></label>
+                        <select name="bulan" x-model.number="manualBulan" required
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] bg-white">
+                            @foreach($namaBulanList as $num => $namaBulan)
+                            <option value="{{ $num }}">{{ $namaBulan }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="font-bold text-[#0F172A] block mb-1">Tahun <span class="text-[#DC2626]">*</span></label>
+                        <input type="number" name="tahun" x-model.number="manualTahun" min="2020" max="2099" required
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-mono font-bold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] bg-white">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="font-bold text-[#0F172A] block mb-1">Volume Pemakaian (m³)</label>
+                        <input type="number" name="volume_pemakaian" x-model="manualVolume" min="0" placeholder="Opsional, misal: 14"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-mono font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] bg-white">
+                        <p class="text-[10px] text-[#64748B] mt-1">Kosongkan nominal di kanan untuk hitung otomatis dari volume.</p>
+                    </div>
+                    <div>
+                        <label class="font-bold text-[#0F172A] block mb-1">Nominal Pokok Tagihan (Rp)</label>
+                        <input type="number" name="total_tagihan" x-model="manualNominal" min="0" step="500" placeholder="Isi langsung atau biarkan otomatis"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-mono font-bold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] bg-white">
+                        <p class="text-[10px] text-[#64748B] mt-1">Isi langsung nominal lama jika tidak pakai hitung m³.</p>
+                    </div>
+                </div>
+
+                {{-- RINGKASAN KALKULASI DENDA OTOMATIS --}}
+                <div class="rounded-xl border p-3.5 space-y-1.5"
+                     :class="estimasiDenda > 0 ? 'bg-[#FEF2F2] border-[#FCA5A5]' : 'bg-[#F8FAFC] border-[#CBD5E1]'">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="font-semibold text-[#334155]">Nominal Pokok Tagihan:</span>
+                        <span class="font-mono font-bold text-[#0F172A]" x-text="formatRupiah(estimasiPokok)"></span>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="font-semibold" :class="estimasiDenda > 0 ? 'text-[#B91C1C]' : 'text-[#334155]'">
+                            Denda Keterlambatan (<span x-text="selisihBulan"></span> bln):
+                        </span>
+                        <span class="font-mono font-bold" :class="estimasiDenda > 0 ? 'text-[#DC2626]' : 'text-[#64748B]'" x-text="formatRupiah(estimasiDenda)"></span>
+                    </div>
+                    <div class="pt-1.5 border-t flex items-center justify-between text-xs"
+                         :class="estimasiDenda > 0 ? 'border-[#FECACA]' : 'border-[#E2E8F0]'">
+                        <span class="font-bold text-[#0F172A]">Total Kewajiban Saat Ini:</span>
+                        <span class="font-mono font-black text-[#2563EB]" x-text="formatRupiah(estimasiPokok + estimasiDenda)"></span>
+                    </div>
+                    <p class="text-[10px] pt-0.5" :class="estimasiDenda > 0 ? 'text-[#991B1B]' : 'text-[#64748B]'">
+                        <span x-show="estimasiDenda > 0">Periode ini sudah tertunggak ≥ 2 bulan sehingga otomatis dikenakan denda Rp 10.000.</span>
+                        <span x-show="estimasiDenda === 0">Belum dikenakan denda. Denda Rp 10.000 otomatis berlaku jika belum dibayar hingga 2 bulan kemudian.</span>
+                    </p>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-1">
+                    <button type="button" @click="manualModalOpen = false"
+                            class="px-4 py-2.5 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#334155] text-xs font-bold cursor-pointer transition-colors">
+                        Batal
+                    </button>
+                    <button type="submit"
+                            class="btn-cyan-cta px-5 py-2.5 text-xs font-bold shadow-xs cursor-pointer">
+                        Simpan Tunggakan
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 
 </div>

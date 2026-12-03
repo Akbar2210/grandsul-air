@@ -401,9 +401,9 @@ class BatchTagihanService
         $jumlahBulan = $tagihans->count();
         $totalPokok = (float) $tagihans->sum('total_tagihan');
 
-        // Denda dihitung untuk bulan yang melewati jatuh tempo: (jumlah bulan - 1) * Rp 10.000
-        $bulanDenda = max(1, $jumlahBulan - 1);
-        $totalDenda = (float) ($bulanDenda * self::DENDA_PER_BULAN);
+        // Denda dihitung berdasarkan aturan keterlambatan >= 2 bulan (Rp 10.000 per tagihan yang kena denda)
+        $bulanDenda = $tagihans->filter(fn (Tagihan $t): bool => $t->getDendaEfektif($now) > 0)->count();
+        $totalDenda = (float) $tagihans->sum(fn (Tagihan $t): float => $t->getDendaEfektif($now));
         $grandTotal = $totalPokok + $totalDenda;
 
         // Penomoran resmi surat developer: No. [ID]/J-DEV/GS/[Romawi Bulan]/[Tahun]

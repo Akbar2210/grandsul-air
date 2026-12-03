@@ -116,8 +116,8 @@
 
     @php
         $volume = (float) ($tagihan->volume_pemakaian ?? 0);
-        $meterLalu = (float) ($tagihan->bacaanMeter->angka_meter_bulanlalu ?? 0);
-        $meterKini = (float) ($tagihan->bacaanMeter->angka_meter ?? ($meterLalu + $volume));
+        $meterLalu = (float) ($tagihan->bacaanMeter?->angka_meter_bulanlalu ?? 0);
+        $meterKini = (float) ($tagihan->bacaanMeter?->angka_meter ?? ($meterLalu + $volume));
 
         $rincianBlok = $rincianTarif['rincian_blok'] ?? [
             ['blok' => '0 - 10 m³', 'volume' => min(10, $volume), 'tarif_per_m3' => 2000, 'subtotal' => min(10, $volume) * 2000],
@@ -127,8 +127,12 @@
         $hargaAir = (float) ($rincianTarif['harga_air'] ?? collect($rincianBlok)->sum('subtotal'));
         $biayaAdm = (float) ($tagihan->biaya_admin ?? $rincianTarif['biaya_admin'] ?? 11000);
         $totalTagihanDb = (float) ($tagihan->total_tagihan ?? ($hargaAir + $biayaAdm));
-        $denda = isset($pembayaran) && $pembayaran ? max(0, (float) $pembayaran->jumlah_bayar - $totalTagihanDb) : (float) ($tagihan->denda ?? 0);
-        $totalBayar = isset($pembayaran) && $pembayaran ? (float) $pembayaran->jumlah_bayar : $totalTagihanDb;
+        $denda = isset($pembayaran) && $pembayaran
+            ? max((float) ($tagihan->denda ?? 0), max(0, (float) $pembayaran->jumlah_bayar - $totalTagihanDb))
+            : $tagihan->getDendaEfektif();
+        $totalBayar = isset($pembayaran) && $pembayaran
+            ? (float) $pembayaran->jumlah_bayar
+            : ($totalTagihanDb + $denda);
 
         try {
             $periodeDate = \Carbon\Carbon::createFromFormat('Y-m', (string) $tagihan->priode);
