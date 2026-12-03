@@ -195,14 +195,23 @@
                 </div>
             </div>
 
-            {{-- ==================== BANNER SUKSES & TOMBOL LANJUT KE UNIT BERIKUTNYA ==================== --}}
+            {{-- ==================== BANNER SUKSES / TER-FLAG & TOMBOL LANJUT KE UNIT BERIKUTNYA ==================== --}}
             @if(session('success'))
-            <div class="p-3 bg-[#F0FDF4] border border-[#BBF7D0] rounded-xl space-y-2">
+            @php
+                $isTerFlagBanner = session('just_recorded_status') === 'ter_flag';
+            @endphp
+            <div class="p-3 {{ $isTerFlagBanner ? 'bg-[#FFFBEB] border border-[#FDE68A]' : 'bg-[#F0FDF4] border border-[#BBF7D0]' }} rounded-xl space-y-2">
                 <div class="flex items-center gap-2">
+                    @if($isTerFlagBanner)
+                    <svg class="w-4 h-4 text-[#D97706] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/>
+                    </svg>
+                    @else
                     <svg class="w-4 h-4 text-[#16A34A] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
-                    <p class="text-xs font-bold text-[#15803D] flex-1 min-w-0">{{ session('success') }}</p>
+                    @endif
+                    <p class="text-xs font-bold {{ $isTerFlagBanner ? 'text-[#B45309]' : 'text-[#15803D]' }} flex-1 min-w-0">{{ session('success') }}</p>
                 </div>
 
                 @if(session('next_unit_id'))
@@ -216,7 +225,7 @@
                     </svg>
                 </a>
                 @else
-                <div class="p-2 bg-white rounded-lg text-center text-xs text-[#15803D] font-bold">
+                <div class="p-2 bg-white rounded-lg text-center text-xs {{ $isTerFlagBanner ? 'text-[#B45309]' : 'text-[#15803D]' }} font-bold">
                     Seluruh unit di blok ini telah selesai dicatat.
                 </div>
                 @endif
@@ -627,7 +636,12 @@
 
             init() {
                 this.applyFilter();
-                this.checkGpsLocation();
+                if (this.isUnitAlreadyRecorded) {
+                    this.isGpsChecking = false;
+                    this.useSimulatedUnitGps();
+                } else {
+                    this.checkGpsLocation();
+                }
                 this.hitungPemakaian();
                 this.$nextTick(() => {
                     document.getElementById('gps_rejection_alert')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
