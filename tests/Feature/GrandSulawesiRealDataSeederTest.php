@@ -1,0 +1,191 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BacaanMeter;
+use App\Models\BlokHunian;
+use App\Models\Pembayaran;
+use App\Models\Tagihan;
+use App\Models\TarifAir;
+use App\Models\UnitHunian;
+use App\Models\User;
+use Database\Seeders\GrandSulawesiRealDataSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class GrandSulawesiRealDataSeederTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_seeder_replaces_dummy_operational_data_while_preserving_users_and_tariffs(): void
+    {
+        $adminRole = Role::create(['name' => 'admin']);
+        $petugasRole = Role::create(['name' => 'petugas']);
+
+        $admin = User::create([
+            'name' => 'Admin Produksi',
+            'email' => 'admin.prod@grandsul.web.id',
+            'password' => Hash::make('rahasia123'),
+            'is_active' => true,
+        ]);
+        $admin->syncRoles([$adminRole]);
+
+        $petugas = User::create([
+            'name' => 'Petugas Produksi',
+            'email' => 'petugas.prod@grandsul.web.id',
+            'password' => Hash::make('rahasia123'),
+            'is_active' => true,
+        ]);
+        $petugas->syncRoles([$petugasRole]);
+
+        $tarif = TarifAir::create([
+            'blok_konsumsi' => '0 - 10 m³',
+            'batas_bawah' => 0,
+            'batas_atas' => 10,
+            'tarif_per_m3' => 2500,
+        ]);
+
+        // Simulasikan data dummy lama sebelum import data real
+        $dummyBlok = BlokHunian::create(['nama_blok' => 'Blok Dummy']);
+        $dummyUnit = UnitHunian::create([
+            'blok_id' => $dummyBlok->id,
+            'nomor_rumah' => 'DUMMY-01',
+            'nama_pemilik' => 'Warga Dummy',
+            'nomor_wa' => '081200000000',
+            'status_huni' => 'Dihuni',
+        ]);
+        $dummyBacaan = BacaanMeter::create([
+            'unit_id' => $dummyUnit->id,
+            'user_id' => $petugas->id,
+            'foto_meter' => 'sample_meter.jpg',
+            'bulan' => 11,
+            'tahun' => 2026,
+            'angka_meter_bulanlalu' => 100,
+            'angka_meter' => 120,
+            'status_verifikasi' => 'valid',
+        ]);
+        Tagihan::create([
+            'unit_id' => $dummyUnit->id,
+            'bacaan_meter_id' => $dummyBacaan->id,
+            'tarif_id' => $tarif->id,
+            'priode' => '2026-11',
+            'volume_pemakaian' => 20,
+            'denda' => 0,
+            'biaya_admin' => 0,
+            'jumlah_tunggakan' => 0,
+            'total_tagihan' => 50000,
+            'status_bayar' => 'belum_lunas',
+            'tgl_terbit' => '2026-11-25',
+            'tgl_jatuh_tempo' => '2026-12-10',
+        ]);
+
+        $this->seed(GrandSulawesiRealDataSeeder::class);
+
+        // Akun & tarif existing tetap utuh
+        $this->assertDatabaseHas('users', ['email' => 'admin.prod@grandsul.web.id']);
+        $this->assertDatabaseHas('users', ['email' => 'petugas.prod@grandsul.web.id']);
+        $this->assertDatabaseHas('tarif_airs', ['id' => $tarif->id, 'tarif_per_m3' => 2500]);
+
+        // Data dummy dan tagihan lama bersih, tidak membuat tagihan dummy baru
+        $this->assertDatabaseMissing('unit_hunians', ['nomor_rumah' => 'DUMMY-01']);
+        $this->assertSame(0, Tagihan::count());
+        $this->assertSame(0, Pembayaran::count());
+
+        // 13 blok resmi & 716 unit hunian real unik
+        $this->assertSame(13, BlokHunian::count());
+        $this->assertSame(716, UnitHunian::count());
+        $this->assertSame(716, UnitHunian::query()->distinct('nomor_rumah')->count('nomor_rumah'));
+
+        // Verifikasi normalisasi nomor rumah & nama pemilik terbaru
+        $this->assertDatabaseHas('unit_hunians', ['nomor_rumah' => 'A-16', 'nama_pemilik' => 'MARSYUKI MANSUR']);
+        $this->assertDatabaseHas('unit_hunians', ['nomor_rumah' => 'A-53', 'nama_pemilik' => 'NANI YULIANTY']);
+        $this->assertDatabaseHas('unit_hunians', ['nomor_rumah' => 'A-30A', 'nama_pemilik' => 'ALYUSI AK']);
+        $this->assertDatabaseHas('unit_hunians', ['nomor_rumah' => 'I-29', 'nama_pemilik' => 'HASMA MARWAN']);
+        $this->assertDatabaseHas('unit_hunians', ['nomor_rumah' => 'H-82', 'nama_pemilik' => 'ANDI WIDYA IRISANDI']);
+        $this->assertDatabaseHas('unit_hunians', ['nomor_rumah' => 'K-07', 'nama_pemilik' => 'RIRIN RISTIANTI HUSNI']);
+        $this->assertDatabaseHas('unit_hunians', ['nomor_rumah' => 'L-01', 'nama_pemilik' => 'ASRIYALDI']);
+        $this->assertDatabaseHas('unit_hunians', ['nomor_rumah' => 'RUKO-2', 'nama_pemilik' => 'ASIA IMAN WISATA']);
+        $this->assertDatabaseHas('unit_hunians', ['nomor_rumah' => 'RUKO-3', 'nama_pemilik' => 'ASIA IMAN WISATA']);
+
+        // Verifikasi riwayat bacaan meter: A-16 sudah tercatat Nov & Des 2026
+        $unitA16 = UnitHunian::where('nomor_rumah', 'A-16')->firstOrFail();
+        $this->assertDatabaseHas('bacaan_meters', [
+            'unit_id' => $unitA16->id,
+            'tahun' => 2026,
+            'bulan' => 11,
+            'angka_meter_bulanlalu' => 1519,
+            'angka_meter' => 1543,
+            'user_id' => $petugas->id,
+        ]);
+        $this->assertDatabaseHas('bacaan_meters', [
+            'unit_id' => $unitA16->id,
+            'tahun' => 2026,
+            'bulan' => 12,
+            'angka_meter_bulanlalu' => 1543,
+            'angka_meter' => 1567,
+        ]);
+
+        // I-29 tercatat Nov 2026 (190), tapi Des 2026 masih kosong (siap dipindai live)
+        $unitI29 = UnitHunian::where('nomor_rumah', 'I-29')->firstOrFail();
+        $this->assertDatabaseHas('bacaan_meters', [
+            'unit_id' => $unitI29->id,
+            'tahun' => 2026,
+            'bulan' => 11,
+            'angka_meter_bulanlalu' => 166,
+            'angka_meter' => 190,
+        ]);
+        $this->assertDatabaseMissing('bacaan_meters', [
+            'unit_id' => $unitI29->id,
+            'tahun' => 2026,
+            'bulan' => 12,
+        ]);
+
+        // Halaman pindai petugas otomatis memuat stand bulan lalu (190) untuk I-29
+        $response = $this->actingAs($petugas)->get(route('petugas.pindai', ['unit_id' => $unitI29->id]));
+        $response->assertOk();
+        $response->assertSee('I-29');
+        $response->assertSee('HASMA MARWAN');
+    }
+
+    public function test_admin_csv_import_supports_blocks_beyond_f_and_ruko(): void
+    {
+        $adminRole = Role::create(['name' => 'admin']);
+        $admin = User::create([
+            'name' => 'Admin Import',
+            'email' => 'admin.import@grandsul.web.id',
+            'password' => Hash::make('rahasia123'),
+            'is_active' => true,
+        ]);
+        $admin->syncRoles([$adminRole]);
+
+        $csvContent = implode("\n", [
+            'nomor_unit,blok,nama_pemilik,nomor_wa,status_huni',
+            'K-99,,Warga Blok K,081234567890,Dihuni',
+            'L-88,,Warga Blok L,081234567891,Dihuni',
+            'RUKO-5,,Toko Sejahtera,081234567892,Dihuni',
+        ]);
+
+        $file = UploadedFile::fake()->createWithContent('hunian_real.csv', $csvContent);
+
+        $response = $this->actingAs($admin)->post(route('admin.master.unit.import'), [
+            'file' => $file,
+        ]);
+
+        $response->assertRedirect();
+
+        $blokK = BlokHunian::where('nama_blok', 'Blok K')->first();
+        $blokL = BlokHunian::where('nama_blok', 'Blok L')->first();
+        $blokRuko = BlokHunian::where('nama_blok', 'Ruko')->first();
+
+        $this->assertNotNull($blokK);
+        $this->assertNotNull($blokL);
+        $this->assertNotNull($blokRuko);
+
+        $this->assertDatabaseHas('unit_hunians', ['nomor_rumah' => 'K-99', 'blok_id' => $blokK->id]);
+        $this->assertDatabaseHas('unit_hunians', ['nomor_rumah' => 'L-88', 'blok_id' => $blokL->id]);
+        $this->assertDatabaseHas('unit_hunians', ['nomor_rumah' => 'RUKO-5', 'blok_id' => $blokRuko->id]);
+    }
+}

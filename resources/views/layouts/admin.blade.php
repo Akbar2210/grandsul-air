@@ -561,14 +561,20 @@
                     </div>
 
                     <div>
-                        <label class="block font-bold text-[#0F172A] mb-1">Password Baru <span class="text-[#64748B] font-normal">(Opsional)</span></label>
-                        <input type="password" name="password" minlength="6" placeholder="Kosongkan jika tidak ingin mengubah password"
+                        <label class="block font-bold text-[#0F172A] mb-1">Password Saat Ini <span class="text-[#64748B] font-normal">(Wajib jika ubah email / password)</span></label>
+                        <input type="password" name="current_password" placeholder="Masukkan password saat ini"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]">
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-[#0F172A] mb-1">Password Baru <span class="text-[#64748B] font-normal">(Opsional, min. 8 karakter)</span></label>
+                        <input type="password" name="password" minlength="8" placeholder="Kosongkan jika tidak ingin mengubah password"
                                class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]">
                     </div>
 
                     <div>
                         <label class="block font-bold text-[#0F172A] mb-1">Konfirmasi Password Baru</label>
-                        <input type="password" name="password_confirmation" minlength="6" placeholder="Ulangi password baru"
+                        <input type="password" name="password_confirmation" minlength="8" placeholder="Ulangi password baru"
                                class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]">
                     </div>
 

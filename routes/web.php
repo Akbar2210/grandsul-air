@@ -49,9 +49,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/terflag', [AdminDashboardController::class, 'terflag'])->name('terflag');
     Route::post('/terflag/{id}/resolve', [AdminDashboardController::class, 'resolveTerflag'])->name('terflag.resolve');
 
-    // 3. Tagihan & Batch Processing + Cetak Nota Fisik Tagihan + Surat Tunggakan Otomatis (>= 4 Bulan)
+    // 3. Tagihan & Batch Processing + Input Tunggakan Manual + Cetak Nota Fisik Tagihan + Surat Tunggakan Otomatis (>= 4 Bulan)
     Route::get('/tagihan', [AdminDashboardController::class, 'tagihan'])->name('tagihan');
     Route::post('/tagihan/batch', [AdminDashboardController::class, 'batchTagihan'])->name('tagihan.batch');
+    Route::post('/tagihan/manual', [AdminDashboardController::class, 'storeTagihanManual'])->name('tagihan.manual.store');
     Route::get('/tagihan/{id}/nota', [AdminDashboardController::class, 'cetakNotaTagihan'])->name('tagihan.nota');
     Route::get('/surat-tunggakan', [AdminDashboardController::class, 'suratTunggakan'])->name('surat-tunggakan');
     Route::get('/surat-tunggakan/{unitId}/cetak', [AdminDashboardController::class, 'cetakSuratTunggakan'])->name('surat-tunggakan.cetak');
@@ -102,7 +103,9 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 Route::middleware(['auth', 'role:petugas|admin'])->prefix('petugas')->name('petugas.')->group(function () {
     Route::get('/dashboard', [PetugasDashboardController::class, 'index'])->name('dashboard');
     Route::get('/pindai', [PetugasDashboardController::class, 'pindai'])->name('pindai');
-    Route::post('/pindai/ocr', [PetugasDashboardController::class, 'ocrScan'])->name('pindai.ocr');
+    Route::post('/pindai/ocr', [PetugasDashboardController::class, 'ocrScan'])
+        ->middleware('throttle:30,1')
+        ->name('pindai.ocr');
     Route::post('/pindai', [PetugasDashboardController::class, 'store'])->name('pindai.store');
     Route::get('/riwayat', [PetugasDashboardController::class, 'riwayat'])->name('riwayat');
     Route::get('/riwayat/{id}', [PetugasDashboardController::class, 'showRiwayat'])->name('riwayat.show');
@@ -120,15 +123,39 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-// Fallback streaming foto & berkas storage publik (terutama untuk environment Windows/local)
+// Fallback streaming foto & berkas storage publik dengan proteksi ketat Path Traversal
 Route::get('/storage/{path}', function (string $path) {
-    if (Storage::disk('public')->exists($path)) {
-        return Storage::disk('public')->response($path);
+    $normalized = ltrim($path, '/');
+
+    if (
+        $normalized === ''
+        || str_contains($normalized, '..')
+        || str_contains($normalized, '\\')
+        || str_contains($normalized, "\0")
+    ) {
+        abort(404);
     }
 
-    $publicFile = public_path('storage/'.$path);
-    if (file_exists($publicFile)) {
-        return response()->file($publicFile);
+    $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'pdf'];
+    $extension = strtolower(pathinfo($normalized, PATHINFO_EXTENSION));
+    if (! in_array($extension, $allowedExtensions, true)) {
+        abort(404);
+    }
+
+    if (Storage::disk('public')->exists($normalized)) {
+        return Storage::disk('public')->response($normalized);
+    }
+
+    $baseDir = realpath(public_path('storage'));
+    $candidatePath = realpath(public_path('storage'.DIRECTORY_SEPARATOR.$normalized));
+
+    if (
+        $baseDir !== false
+        && $candidatePath !== false
+        && is_file($candidatePath)
+        && str_starts_with($candidatePath, $baseDir.DIRECTORY_SEPARATOR)
+    ) {
+        return response()->file($candidatePath);
     }
 
     abort(404);

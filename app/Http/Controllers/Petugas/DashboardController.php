@@ -845,13 +845,22 @@ class DashboardController extends Controller
             }
         }
 
-        $notif->is_read = true;
-        $notif->save();
+        // Hanya ubah state is_read pada request POST (mencegah CSRF via GET)
+        if ($request->isMethod('post')) {
+            $notif->is_read = true;
+            $notif->save();
+        }
 
         if ($request->expectsJson()) {
             return response()->json(['success' => true]);
         }
 
-        return redirect($notif->link ?? ($user->hasRole('admin') ? route('admin.dashboard') : route('petugas.dashboard')));
+        $fallbackUrl = $user->hasRole('admin') ? route('admin.dashboard') : route('petugas.dashboard');
+        $targetLink = (string) ($notif->link ?? '');
+        $isSafeInternalLink = $targetLink !== ''
+            && (str_starts_with($targetLink, '/') && ! str_starts_with($targetLink, '//')
+                || parse_url($targetLink, PHP_URL_HOST) === $request->getHost());
+
+        return redirect($isSafeInternalLink ? $targetLink : $fallbackUrl);
     }
 }

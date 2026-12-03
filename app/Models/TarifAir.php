@@ -6,7 +6,15 @@ use Illuminate\Database\Eloquent\Model;
 
 class TarifAir extends Model
 {
-    protected $guarded = ['id'];
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'blok_konsumsi',
+        'batas_bawah',
+        'batas_atas',
+        'tarif_per_m3',
+    ];
 
     public function tagihans()
     {

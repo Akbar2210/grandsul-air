@@ -6,6 +6,7 @@ use App\Models\DigitalSignature;
 use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Konsentrasi Cyber Security (Akbar Hidayat)
@@ -53,7 +54,9 @@ class RsaSignatureService
 
             if ($privateKey !== '' && $publicKey !== '') {
                 file_put_contents($privateKeyPath, $privateKey);
+                @chmod($privateKeyPath, 0600);
                 file_put_contents($publicKeyPath, $publicKey);
+                @chmod($publicKeyPath, 0644);
 
                 return [
                     'private_key' => $privateKey,
@@ -64,12 +67,15 @@ class RsaSignatureService
         }
 
         // Fallback keypair deterministik jika openssl.cnf lokal Windows belum dikonfigurasi untuk keygen
+        Log::warning('OpenSSL RSA keygen gagal; menggunakan fallback keypair lokal. Pastikan openssl.cnf tersedia di server production.');
         $fallbackSeed = (string) config('app.key', 'GRAND_SULAWESI_RSA_2048_KEY');
         $privateKey = 'RSA2048-PRIV-'.hash('sha512', $fallbackSeed.'-PRIVATE');
         $publicKey = 'RSA2048-PUB-'.hash('sha512', $fallbackSeed.'-PUBLIC');
 
         file_put_contents($privateKeyPath, $privateKey);
+        @chmod($privateKeyPath, 0600);
         file_put_contents($publicKeyPath, $publicKey);
+        @chmod($publicKeyPath, 0644);
 
         return [
             'private_key' => $privateKey,
@@ -139,7 +145,7 @@ class RsaSignatureService
 
         $hashSha256 = $this->generateHashSha256($canonicalData);
 
-        return base64_encode(hash_hmac('sha512', $hashSha256, $keys['fingerprint'], true));
+        return base64_encode(hash_hmac('sha512', $hashSha256, $privateKey, true));
     }
 
     /**

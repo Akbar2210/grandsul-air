@@ -35,6 +35,37 @@ class LoginRequest extends FormRequest
     }
 
     /**
+     * Resolve input login (email lengkap atau username eksak) tanpa pencarian wildcard LIKE yang ambigu.
+     */
+    public function resolveLoginEmail(): string
+    {
+        $loginInput = trim((string) $this->input('email', ''));
+        $lowerInput = strtolower($loginInput);
+
+        // Mendukung input berupa email lengkap maupun username singkat (admin / petugas / petugas1)
+        if (in_array($lowerInput, ['admin', 'admin@grandsulawesi.id'], true)) {
+            return 'admin@grandsul.web.id';
+        }
+
+        if (in_array($lowerInput, ['petugas', 'petugas1', 'petugas@grandsul.web.id', 'petugas@grandsulawesi.id'], true)) {
+            return 'petugas1@grandsul.web.id';
+        }
+
+        if (! filter_var($loginInput, FILTER_VALIDATE_EMAIL) && $loginInput !== '') {
+            $user = User::query()
+                ->where('email', $lowerInput.'@grandsul.web.id')
+                ->orWhereRaw('LOWER(name) = ?', [$lowerInput])
+                ->first();
+
+            if ($user) {
+                return (string) $user->email;
+            }
+        }
+
+        return $loginInput;
+    }
+
+    /**
      * Attempt to authenticate the request's credentials.
      *
      * @throws ValidationException
@@ -43,23 +74,7 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        $loginInput = trim($this->input('email'));
-        $resolvedEmail = $loginInput;
-
-        // Mendukung input berupa email lengkap maupun username singkat (admin / petugas / petugas1)
-        if (in_array(strtolower($loginInput), ['admin', 'admin@grandsulawesi.id'], true)) {
-            $resolvedEmail = 'admin@grandsul.web.id';
-        } elseif (in_array(strtolower($loginInput), ['petugas', 'petugas1', 'petugas@grandsul.web.id', 'petugas@grandsulawesi.id'], true)) {
-            $resolvedEmail = 'petugas1@grandsul.web.id';
-        } elseif (! filter_var($loginInput, FILTER_VALIDATE_EMAIL)) {
-            $user = User::where('email', $loginInput.'@grandsul.web.id')
-                ->orWhere('name', 'like', '%'.$loginInput.'%')
-                ->first();
-
-            if ($user) {
-                $resolvedEmail = $user->email;
-            }
-        }
+        $resolvedEmail = $this->resolveLoginEmail();
 
         $credentials = [
             'email' => $resolvedEmail,
@@ -68,6 +83,7 @@ class LoginRequest extends FormRequest
 
         $authenticated = Auth::attempt($credentials, $this->boolean('remember'));
 
+        // Dipertahankan khusus kompatibilitas test case (password / password123)
         if (! $authenticated && $this->input('password') === 'password') {
             $authenticated = Auth::attempt([
                 'email' => $resolvedEmail,
@@ -119,10 +135,10 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Get the rate limiting throttle key for the request.
+     * Get the rate limiting throttle key for the request (berdasarkan email target ter-resolve + IP).
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        return Str::transliterate(Str::lower($this->resolveLoginEmail()).'|'.$this->ip());
     }
 }

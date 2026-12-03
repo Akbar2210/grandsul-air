@@ -24,13 +24,14 @@ class AdminProfileUpdateTest extends TestCase
         ]);
         $admin->assignRole('admin');
 
-        // 1. Update nama & email tanpa ganti password
+        // 1. Update nama & email (mengubah email wajib menyertakan password saat ini)
         $this->actingAs($admin)
             ->from(route('admin.dashboard'))
             ->post(route('admin.profile.update'), [
                 '_profile_modal' => '1',
                 'name' => 'Admin Baru',
                 'email' => 'admin.baru@grandsul.web.id',
+                'current_password' => 'oldpassword',
                 'password' => '',
                 'password_confirmation' => '',
             ])
@@ -42,13 +43,14 @@ class AdminProfileUpdateTest extends TestCase
         $this->assertSame('admin.baru@grandsul.web.id', $admin->email);
         $this->assertTrue(Hash::check('oldpassword', $admin->password));
 
-        // 2. Update password dengan konfirmasi cocok
+        // 2. Update password dengan current_password valid dan konfirmasi cocok
         $this->actingAs($admin)
             ->from(route('admin.dashboard'))
             ->post(route('admin.profile.update'), [
                 '_profile_modal' => '1',
                 'name' => 'Admin Baru',
                 'email' => 'admin.baru@grandsul.web.id',
+                'current_password' => 'oldpassword',
                 'password' => 'newpassword123',
                 'password_confirmation' => 'newpassword123',
             ])

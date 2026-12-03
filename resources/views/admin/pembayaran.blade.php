@@ -38,32 +38,84 @@
 
         return (string) ($bill->priode ?: '—');
     };
+
+    $initialUnitId = $selectedTagihan ? (int) $selectedTagihan->unit_id : 0;
+    $initialUnitBills = $initialUnitId > 0 ? ($unpaidByUnit[$initialUnitId] ?? []) : [];
+    $initialSelectedId = $selectedTagihan ? (string) $selectedTagihan->id : '';
+    $initialSelectedIds = $initialSelectedId !== '' && collect($initialUnitBills)->contains('id', $initialSelectedId)
+        ? [$initialSelectedId]
+        : (count($initialUnitBills) > 0 ? [$initialUnitBills[0]['id']] : []);
+    $initialActiveBill = collect($initialUnitBills)->firstWhere('id', $initialSelectedIds[0] ?? null);
 @endphp
 <div class="space-y-5" x-data="{
-    selectedTagihanId: '{{ $selectedTagihan?->id ?? '' }}',
-    currentUnit: '{{ $selectedTagihan?->unit->nomor_rumah ?? '—' }}',
-    currentWarga: '{{ addslashes($selectedTagihan?->unit->nama_pemilik ?? 'Pilih salah satu tagihan') }}',
-    currentBlok: '{{ addslashes($selectedTagihan?->unit->blok->nama_blok ?? '—') }}',
-    currentKode: '{{ $formatBillCode($selectedTagihan) }}',
-    currentPeriode: '{{ $formatBillPeriode($selectedTagihan) }}',
-    currentTotal: {{ (float) ($selectedTagihan?->total_tagihan ?? 0) }},
-    currentVol: {{ (float) ($selectedTagihan?->volume_pemakaian ?? 0) }},
-    jumlahBayar: {{ (float) ($selectedTagihan?->total_tagihan ?? 0) }},
+    unpaidByUnit: {{ Js::from($unpaidByUnit) }},
+    currentUnitId: {{ $initialUnitId }},
+    selectedIds: {{ Js::from($initialSelectedIds) }},
+    currentUnit: {{ Js::from($selectedTagihan?->unit->nomor_rumah ?? '—') }},
+    currentWarga: {{ Js::from($selectedTagihan?->unit->nama_pemilik ?? 'Pilih salah satu tagihan') }},
+    currentBlok: {{ Js::from($selectedTagihan?->unit->blok->nama_blok ?? '—') }},
+    currentKode: {{ Js::from($initialActiveBill['kode'] ?? $formatBillCode($selectedTagihan)) }},
+    currentPeriode: {{ Js::from($initialActiveBill['periode'] ?? $formatBillPeriode($selectedTagihan)) }},
+    currentPokok: {{ (float) ($initialActiveBill['pokok'] ?? $selectedTagihan?->total_tagihan ?? 0) }},
+    currentDenda: {{ (float) ($initialActiveBill['denda'] ?? ($selectedTagihan ? $selectedTagihan->getDendaEfektif() : 0)) }},
+    currentTotal: {{ (float) ($initialActiveBill['total'] ?? ($selectedTagihan ? $selectedTagihan->getSisaKewajiban() : 0)) }},
+    currentVol: {{ (float) ($initialActiveBill['vol'] ?? $selectedTagihan?->volume_pemakaian ?? 0) }},
+    jumlahBayar: {{ (float) ($initialActiveBill['total'] ?? ($selectedTagihan ? $selectedTagihan->getSisaKewajiban() : 0)) }},
     metode: 'Tunai',
     statusResult: 'lunas',
     searchKeyword: '',
 
+    get unitBills() {
+        return this.unpaidByUnit[this.currentUnitId] || [];
+    },
+
+    get selectedBills() {
+        return this.unitBills.filter(b => this.selectedIds.includes(String(b.id)));
+    },
+
+    get primaryTagihanId() {
+        return this.selectedIds.length > 0 ? this.selectedIds[0] : '';
+    },
+
+    syncTotals() {
+        const list = this.selectedBills;
+        if (list.length === 0) {
+            this.currentPokok = 0;
+            this.currentDenda = 0;
+            this.currentTotal = 0;
+            this.currentVol = 0;
+            this.currentKode = '—';
+            this.currentPeriode = 'Pilih bulan';
+            this.jumlahBayar = 0;
+            this.cekStatus();
+            return;
+        }
+
+        this.currentPokok = list.reduce((sum, b) => sum + Number(b.pokok || 0), 0);
+        this.currentDenda = list.reduce((sum, b) => sum + Number(b.denda || 0), 0);
+        this.currentTotal = list.reduce((sum, b) => sum + Number(b.total || 0), 0);
+        this.currentVol = list.reduce((sum, b) => sum + Number(b.vol || 0), 0);
+        this.jumlahBayar = this.currentTotal;
+
+        if (list.length === 1) {
+            this.currentKode = list[0].kode;
+            this.currentPeriode = list[0].periode;
+        } else {
+            this.currentKode = list.length + ' BULAN SEKALIGUS';
+            this.currentPeriode = list[0].periode + ' s/d ' + list[list.length - 1].periode;
+        }
+
+        this.cekStatus();
+    },
+
     pickBill(b) {
-        this.selectedTagihanId = String(b.id);
+        const unitId = Number(b.unit_id);
+        this.currentUnitId = unitId;
         this.currentUnit = b.unit;
         this.currentWarga = b.warga;
         this.currentBlok = b.blok;
-        this.currentTotal = Number(b.total);
-        this.currentVol = Number(b.vol);
-        this.currentKode = b.kode;
-        this.currentPeriode = b.periode || '—';
-        this.jumlahBayar = Number(b.total);
-        this.cekStatus();
+        this.selectedIds = [String(b.id)];
+        this.syncTotals();
 
         if (window.history && window.history.replaceState) {
             const url = new URL(window.location.href);
@@ -75,6 +127,31 @@
         if (formCard && window.innerWidth < 1024) {
             formCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
+    },
+
+    toggleBillId(id) {
+        const sid = String(id);
+        if (this.selectedIds.includes(sid)) {
+            if (this.selectedIds.length === 1) {
+                return;
+            }
+            this.selectedIds = this.selectedIds.filter(x => x !== sid);
+        } else {
+            this.selectedIds = [...this.selectedIds, sid];
+        }
+        this.syncTotals();
+    },
+
+    selectOldestOnly() {
+        if (this.unitBills.length === 0) return;
+        this.selectedIds = [String(this.unitBills[0].id)];
+        this.syncTotals();
+    },
+
+    selectAllForUnit() {
+        if (this.unitBills.length === 0) return;
+        this.selectedIds = this.unitBills.map(b => String(b.id));
+        this.syncTotals();
     },
 
     setExactTotal() {
@@ -108,22 +185,29 @@
             <div class="mt-1 text-2xl font-black text-[#0F172A] tracking-tight font-mono tabular-nums">
                 {{ $unpaidBills->count() }} <span class="text-xs font-sans font-semibold text-[#0F172A]">Tagihan</span>
             </div>
-            <span class="text-[11px] text-[#0F172A] font-medium mt-1 block">Menunggu Konfirmasi Pelunasan</span>
+            <span class="text-[11px] text-[#64748B] font-medium mt-1 block">{{ $totalUnitMenunggak }} Unit Menunggu Pelunasan</span>
         </div>
 
         <div class="bg-white rounded-xl border border-[#CBD5E1] p-4 sm:p-5 shadow-sm">
             <span class="text-[11px] font-bold text-[#0F172A] uppercase tracking-wider block">TOTAL NOMINAL PIUTANG</span>
             <div class="mt-1 text-2xl font-black text-[#0F172A] tracking-tight font-mono tabular-nums">
-                Rp {{ number_format($unpaidBills->sum('total_tagihan'), 0, ',', '.') }}
+                Rp {{ number_format($totalPiutangKewajiban, 0, ',', '.') }}
             </div>
-            <span class="text-[11px] text-[#0F172A] font-medium mt-1 block">Periode {{ $periodeStr }}</span>
+            <span class="text-[11px] font-medium mt-1 block {{ $totalPiutangDenda > 0 ? 'text-[#DC2626]' : 'text-[#64748B]' }}">
+                @if($totalPiutangDenda > 0)
+                    Termasuk denda keterlambatan Rp {{ number_format($totalPiutangDenda, 0, ',', '.') }}
+                @else
+                    Periode {{ $periodeStr }}
+                @endif
+            </span>
         </div>
 
         <div class="bg-white rounded-xl border border-[#CBD5E1] p-4 sm:p-5 shadow-sm">
-            <span class="text-[11px] font-bold text-[#0F172A] uppercase tracking-wider block">METODE TERVERIFIKASI</span>
+            <span class="text-[11px] font-bold text-[#0F172A] uppercase tracking-wider block">ATURAN DENDA & METODE</span>
             <div class="mt-1 text-2xl font-black text-[#0F172A] tracking-tight">
                 Tunai / Transfer
             </div>
+            <span class="text-[11px] text-[#64748B] font-medium mt-1 block">Denda Rp 10.000 otomatis jika tunggakan ≥ 2 bulan</span>
         </div>
     </div>
 
@@ -132,22 +216,29 @@
 
         {{-- ==================== PANEL KIRI: FORMULIR PEMBAYARAN ==================== --}}
         <div id="formulir-pembayaran-card" class="bg-white rounded-xl border border-[#CBD5E1] shadow-sm overflow-hidden scroll-mt-6">
-            <div class="px-6 py-2.5 border-b border-[#F1F5F9] bg-[#F8FAFC]/50">
-                <h2 class="text-sm font-bold text-[#0F172A]">Formulir Catat Pembayaran</h2>
-                <p class="text-xs text-[#64748B]">Isi transaksi pelunasan tagihan air warga</p>
+            <div class="px-6 py-2.5 border-b border-[#F1F5F9] bg-[#F8FAFC]/50 flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-sm font-bold text-[#0F172A]">Formulir Catat Pembayaran</h2>
+                    <p class="text-xs text-[#64748B]">Bisa bayar 1 bulan saja atau beberapa bulan sekaligus</p>
+                </div>
+                <a href="{{ route('admin.tagihan') }}" class="text-[11px] font-bold text-[#2563EB] hover:text-[#1D4ED8] whitespace-nowrap">
+                    + Input Tunggakan
+                </a>
             </div>
 
             <form action="{{ route('admin.pembayaran.store') }}" method="POST" class="px-6 pt-2 pb-5 space-y-3.5 text-xs">
                 @csrf
 
-                <input type="hidden" name="tagihan_id" :value="selectedTagihanId">
+                <input type="hidden" name="tagihan_id" :value="primaryTagihanId">
+                <template x-for="sid in selectedIds" :key="'hidden-' + sid">
+                    <input type="hidden" name="tagihan_ids[]" :value="sid">
+                </template>
 
-                {{-- KARTU TIKET / VOUCHER IDENTITAS & TAGIHAN (100% PERSIS GAMBAR DARI USER - SINGLE SEAMLESS VECTOR PATH) --}}
-                <div class="relative w-full h-[160px] select-none font-ocr">
-                    
+                {{-- KARTU TIKET / VOUCHER IDENTITAS & TAGIHAN (SINGLE SEAMLESS VECTOR PATH) --}}
+                <div class="relative w-full h-[165px] select-none font-ocr">
+
                     {{-- SINGLE SEAMLESS VECTOR TICKET SHAPE --}}
-                    <svg class="absolute inset-0 w-full h-full pointer-events-none z-0" viewBox="0 0 460 160" preserveAspectRatio="none">
-                        {{-- Background Fill & Garis Border Halus Pudar --}}
+                    <svg class="absolute inset-0 w-full h-full pointer-events-none z-0" viewBox="0 0 460 165" preserveAspectRatio="none">
                         <path d="
                             M 18, 1.5
                             L 442, 1.5
@@ -156,22 +247,22 @@
                             A 6,6 0 0 0 458.5, 38
                             L 458.5, 48
                             A 6,6 0 0 0 458.5, 60
-                            L 458.5, 68
-                            A 12,12 0 0 0 458.5, 92
-                            L 458.5, 100
-                            A 6,6 0 0 0 458.5, 112
-                            L 458.5, 122
-                            A 6,6 0 0 0 458.5, 134
-                            L 458.5, 142
-                            A 16,16 0 0 1 442, 158.5
-                            L 18, 158.5
-                            A 16,16 0 0 1 1.5, 142
-                            L 1.5, 134
-                            A 6,6 0 0 0 1.5, 122
-                            L 1.5, 112
-                            A 6,6 0 0 0 1.5, 100
-                            L 1.5, 92
-                            A 12,12 0 0 0 1.5, 68
+                            L 458.5, 70
+                            A 12,12 0 0 0 458.5, 94
+                            L 458.5, 104
+                            A 6,6 0 0 0 458.5, 116
+                            L 458.5, 126
+                            A 6,6 0 0 0 458.5, 138
+                            L 458.5, 147
+                            A 16,16 0 0 1 442, 163.5
+                            L 18, 163.5
+                            A 16,16 0 0 1 1.5, 147
+                            L 1.5, 138
+                            A 6,6 0 0 0 1.5, 126
+                            L 1.5, 116
+                            A 6,6 0 0 0 1.5, 104
+                            L 1.5, 94
+                            A 12,12 0 0 0 1.5, 70
                             L 1.5, 60
                             A 6,6 0 0 0 1.5, 48
                             L 1.5, 38
@@ -181,15 +272,13 @@
                             Z
                         " fill="#FFFFFF" stroke="#64748B" stroke-width="1.25" vector-effect="non-scaling-stroke" />
 
-                        {{-- Watermark Garis Diagonal Kiri Atas --}}
                         <g opacity="0.35" stroke="#3B82F6" stroke-linecap="round" vector-effect="non-scaling-stroke">
                             <line x1="6" y1="26" x2="32" y2="2" stroke-width="4.5" />
                             <line x1="6" y1="46" x2="52" y2="2" stroke-width="6.5" />
                             <line x1="6" y1="66" x2="72" y2="2" stroke-width="4.5" />
                         </g>
 
-                        {{-- Garis Putus-Putus Tengah (Persis di Antara Kedua Coakan Tengah) --}}
-                        <line x1="14" y1="80" x2="446" y2="80" 
+                        <line x1="14" y1="82" x2="446" y2="82"
                               stroke="#64748B" stroke-width="1.2" stroke-dasharray="6,4" stroke-opacity="0.5" vector-effect="non-scaling-stroke" />
                     </svg>
 
@@ -207,7 +296,7 @@
                                 <span class="font-bold text-[#0F172A]" x-text="currentWarga"></span>
                             </div>
                             <div class="flex justify-between items-center">
-                                <span class="text-[#0F172A] tracking-wide">Volume Pemakaian :</span>
+                                <span class="text-[#0F172A] tracking-wide">Volume Terpilih :</span>
                                 <span class="font-bold text-[#0F172A]" x-text="currentVol + ' m³'"></span>
                             </div>
                         </div>
@@ -215,18 +304,85 @@
 
                     {{-- BAGIAN BAWAH: KODE TAGIHAN & TOTAL KEWAJIBAN --}}
                     <div class="absolute bottom-2.5 left-8 right-8 z-10 flex justify-between items-end font-mono">
-                        <div>
-                            <span class="text-[10px] font-bold text-[#0F172A] uppercase tracking-wider block">
-                                KODE TAGIHAN <span class="text-[#64748B]" x-text="currentPeriode && currentPeriode !== '—' ? ('• ' + currentPeriode) : ''"></span>
+                        <div class="min-w-0 pr-2">
+                            <span class="text-[10px] font-bold text-[#0F172A] uppercase tracking-wider block truncate">
+                                <span x-text="selectedIds.length > 1 ? 'MULTI-BULAN' : 'KODE TAGIHAN'"></span>
+                                <span class="text-[#64748B]" x-text="currentPeriode && currentPeriode !== '—' ? (' • ' + currentPeriode) : ''"></span>
                             </span>
-                            <span class="text-sm font-extrabold text-[#0F172A] tracking-wider block mt-0.5" x-text="currentKode"></span>
+                            <span class="text-sm font-extrabold text-[#0F172A] tracking-wider block mt-0.5 truncate" x-text="currentKode"></span>
                         </div>
-                        <div class="text-right">
+                        <div class="text-right shrink-0">
                             <span class="text-[10px] font-bold text-[#0F172A] uppercase tracking-wider block">TOTAL KEWAJIBAN</span>
-                            <span class="text-lg font-black text-[#2563EB] tracking-tight block mt-0.5" x-text="formatRupiah(currentTotal)"></span>
+                            <span class="text-lg font-black text-[#2563EB] tracking-tight block leading-tight mt-0.5" x-text="formatRupiah(currentTotal)"></span>
+                            <span x-show="currentDenda > 0" class="text-[10px] font-sans font-bold text-[#DC2626] block leading-tight" x-text="'+ Termasuk denda ' + formatRupiah(currentDenda)"></span>
                         </div>
                     </div>
 
+                </div>
+
+                {{-- ==================== RINCIAN TUNGGAKAN PER BULAN UNTUK UNIT TERPILIH ==================== --}}
+                <div x-show="unitBills.length > 0" class="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] overflow-hidden">
+                    <div class="px-3.5 py-2.5 border-b border-[#E2E8F0] bg-white flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] font-bold text-[#0F172A]">Rincian Tunggakan Unit <span x-text="currentUnit"></span></span>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                  :class="unitBills.length >= 2 ? 'bg-[#FEF2F2] text-[#B91C1C] border border-[#FCA5A5]' : 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'"
+                                  x-text="unitBills.length + ' Bulan'"></span>
+                        </div>
+                        <div x-show="unitBills.length > 1" class="flex items-center gap-1.5">
+                            <button type="button"
+                                    @click="selectOldestOnly()"
+                                    :class="selectedIds.length === 1 && selectedIds[0] === String(unitBills[0]?.id) ? 'bg-[#0F172A] text-white border-[#0F172A]' : 'bg-white text-[#334155] border-[#CBD5E1] hover:bg-[#F1F5F9]'"
+                                    class="px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition-colors">
+                                Bayar 1 Bulan
+                            </button>
+                            <button type="button"
+                                    @click="selectAllForUnit()"
+                                    :class="selectedIds.length === unitBills.length ? 'bg-[#2563EB] text-white border-[#2563EB]' : 'bg-white text-[#2563EB] border-[#BFDBFE] hover:bg-[#EFF6FF]'"
+                                    class="px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition-colors">
+                                Bayar Sekaligus (<span x-text="unitBills.length"></span>)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="divide-y divide-[#E2E8F0] max-h-[210px] overflow-y-auto">
+                        <template x-for="item in unitBills" :key="'unit-bill-' + item.id">
+                            <label @click.prevent="toggleBillId(item.id)"
+                                   class="flex items-center justify-between gap-3 px-3.5 py-2.5 cursor-pointer transition-colors select-none"
+                                   :class="selectedIds.includes(String(item.id)) ? 'bg-[#EFF6FF]/70' : 'bg-white hover:bg-[#F8FAFC]'">
+                                <div class="flex items-start gap-2.5 min-w-0">
+                                    <input type="checkbox"
+                                           :checked="selectedIds.includes(String(item.id))"
+                                           class="mt-0.5 rounded border-[#94A3B8] text-[#2563EB] focus:ring-[#2563EB] cursor-pointer pointer-events-none">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="font-bold text-[#0F172A] text-xs" x-text="item.periode"></span>
+                                            <span class="font-mono text-[10px] text-[#64748B]" x-text="item.kode"></span>
+                                            <span x-show="item.is_manual" class="px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D] text-[9px] font-bold uppercase">Manual</span>
+                                            <span x-show="item.status_bayar === 'sebagian'" class="px-1.5 py-0.5 rounded bg-[#EFF6FF] text-[#1D4ED8] border border-[#93C5FD] text-[9px] font-bold uppercase">Sebagian</span>
+                                        </div>
+                                        <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                                            <span class="text-[#64748B]">Pokok <span class="font-mono font-semibold text-[#334155]" x-text="formatRupiah(item.pokok)"></span></span>
+                                            <template x-if="item.denda > 0">
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-[#FEF2F2] text-[#B91C1C] border border-[#FCA5A5] font-bold">
+                                                    + Denda <span class="ml-0.5 font-mono" x-text="formatRupiah(item.denda)"></span> (<span x-text="item.selisih_bulan"></span> bln)
+                                                </span>
+                                            </template>
+                                            <template x-if="item.denda === 0">
+                                                <span class="text-[#94A3B8]">• Tanpa denda</span>
+                                            </template>
+                                            <template x-if="item.sudah_dibayar > 0">
+                                                <span class="text-[#15803D] font-semibold">• Terbayar <span class="font-mono" x-text="formatRupiah(item.sudah_dibayar)"></span></span>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <span class="font-mono font-extrabold text-xs text-[#0F172A] block tabular-nums" x-text="formatRupiah(item.total)"></span>
+                                </div>
+                            </label>
+                        </template>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -262,8 +418,10 @@
                 </div>
 
                 <div class="pt-2">
-                    <button type="submit" class="btn-cyan-cta w-full py-3.5 text-xs font-normal flex items-center justify-center gap-2 shadow-xs cursor-pointer">
-                        <span>Simpan</span>
+                    <button type="submit"
+                            :disabled="selectedIds.length === 0"
+                            class="btn-cyan-cta w-full py-3.5 text-xs font-bold flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-50">
+                        <span x-text="selectedIds.length > 1 ? ('Simpan Pembayaran Sekaligus (' + selectedIds.length + ' Bulan)') : 'Simpan Pembayaran'"></span>
                     </button>
                 </div>
 
@@ -307,14 +465,14 @@
                 </div>
             </div>
 
-            <div class="overflow-x-auto max-h-[520px] overflow-y-auto">
+            <div class="overflow-x-auto max-h-[580px] overflow-y-auto">
                 <table class="w-full text-left text-xs">
                     <thead class="sticky top-0 bg-[#F8FAFC] z-10 border-b border-[#CBD5E1] text-[#0F172A] font-bold uppercase tracking-wider text-[11px]">
                         <tr>
                             <th class="py-3 px-4 whitespace-nowrap">Unit</th>
                             <th class="py-3 px-3">Nama Warga</th>
                             <th class="py-3 px-3 text-right">Volume</th>
-                            <th class="py-3 px-3 text-right">Total Tagihan</th>
+                            <th class="py-3 px-3 text-right">Total Kewajiban</th>
                             <th class="py-3 px-4 text-right">Aksi</th>
                         </tr>
                     </thead>
@@ -323,25 +481,34 @@
                         @php
                             $billPeriode = $formatBillPeriode($b);
                             $isTunggakanLama = preg_match('/^\d{4}-\d{2}$/', (string) $b->priode) === 1 && $b->priode < now()->format('Y-m');
+                            $dendaEfektif = $b->getDendaEfektif();
+                            $sisaKewajiban = $b->getSisaKewajiban();
+                            $unitArrearsCount = $unitUnpaidCounts[(int) $b->unit_id] ?? 1;
                             $billPayload = [
                                 'id' => (string) $b->id,
+                                'unit_id' => (int) $b->unit_id,
                                 'unit' => $b->unit->nomor_rumah,
                                 'warga' => $b->unit->nama_pemilik,
                                 'blok' => $b->unit->blok->nama_blok ?? 'Blok',
-                                'total' => (float) $b->total_tagihan,
+                                'total' => $sisaKewajiban,
                                 'vol' => (float) $b->volume_pemakaian,
                                 'kode' => $formatBillCode($b),
                                 'periode' => $billPeriode,
                             ];
                         @endphp
                         <tr class="transition-colors cursor-pointer select-none"
-                            :class="selectedTagihanId == '{{ $b->id }}' ? 'bg-[#F8FAFC]' : 'hover:bg-[#F8FAFC]'"
-                            x-show="matchesSearch('{{ strtolower($b->unit->nomor_rumah) }}', '{{ strtolower(addslashes($b->unit->nama_pemilik)) }}')"
+                            :class="selectedIds.includes('{{ $b->id }}') ? 'bg-[#EFF6FF]/60' : 'hover:bg-[#F8FAFC]'"
+                            x-show="matchesSearch({{ Js::from(strtolower((string) $b->unit->nomor_rumah)) }}, {{ Js::from(strtolower((string) $b->unit->nama_pemilik)) }})"
                             @click="pickBill({{ Js::from($billPayload) }})">
                             <td class="py-3.5 px-4 whitespace-nowrap">
-                                <span class="font-mono font-bold text-xs text-[#0F172A] tabular-nums">
+                                <span class="font-mono font-bold text-xs text-[#0F172A] tabular-nums block">
                                     {{ $b->unit->nomor_rumah }}
                                 </span>
+                                @if($unitArrearsCount >= 2)
+                                <span class="inline-flex items-center mt-0.5 px-1.5 py-0.5 rounded bg-[#FEF2F2] text-[#B91C1C] border border-[#FCA5A5] text-[9px] font-bold">
+                                    {{ $unitArrearsCount }} bln
+                                </span>
+                                @endif
                             </td>
                             <td class="py-3.5 px-3">
                                 <span class="font-bold text-[#0F172A] block">{{ $b->unit->nama_pemilik }}</span>
@@ -349,17 +516,25 @@
                                     {{ $b->unit->blok->nama_blok ?? 'Blok' }} •
                                     <span class="{{ $isTunggakanLama ? 'font-bold text-[#DC2626]' : 'font-semibold text-[#0F172A]' }}">{{ $billPeriode }}</span>
                                 </span>
+                                @if($dendaEfektif > 0)
+                                <span class="inline-flex items-center mt-0.5 px-1.5 py-0.5 rounded bg-[#FEF2F2] text-[#B91C1C] border border-[#FCA5A5] text-[9px] font-bold">
+                                    + Denda Rp {{ number_format($dendaEfektif, 0, ',', '.') }}
+                                </span>
+                                @endif
                             </td>
                             <td class="py-3.5 px-3 text-right font-mono font-semibold text-[#64748B] whitespace-nowrap tabular-nums">
                                 {{ $b->volume_pemakaian }} m³
                             </td>
-                            <td class="py-3.5 px-3 text-right font-mono font-extrabold text-[#0F172A] whitespace-nowrap tabular-nums">
-                                Rp {{ number_format($b->total_tagihan, 0, ',', '.') }}
+                            <td class="py-3.5 px-3 text-right font-mono whitespace-nowrap tabular-nums">
+                                <span class="font-extrabold text-[#0F172A] block">Rp {{ number_format($sisaKewajiban, 0, ',', '.') }}</span>
+                                @if($dendaEfektif > 0)
+                                <span class="text-[10px] text-[#64748B] font-sans">Pokok Rp {{ number_format($b->total_tagihan, 0, ',', '.') }}</span>
+                                @endif
                             </td>
                             <td class="py-3.5 px-4 text-right whitespace-nowrap">
                                 <a href="{{ route('admin.pembayaran', ['tagihan_id' => $b->id]) }}"
                                    @click.stop.prevent="pickBill({{ Js::from($billPayload) }})"
-                                   :class="selectedTagihanId == '{{ $b->id }}' ? 'bg-white border-2 border-[#0F172A] text-[#0F172A] font-normal shadow-xs' : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white border-2 border-transparent'"
+                                   :class="selectedIds.includes('{{ $b->id }}') ? 'bg-white border-2 border-[#0F172A] text-[#0F172A] font-normal shadow-xs' : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white border-2 border-transparent'"
                                    class="inline-flex items-center justify-center px-3 py-1 rounded-lg font-normal text-[11px] transition-all cursor-pointer whitespace-nowrap">
                                     Pilih
                                 </a>

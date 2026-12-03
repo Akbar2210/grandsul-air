@@ -19,6 +19,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
@@ -204,6 +205,12 @@ class DashboardController extends Controller
      */
     public function resolveTerflag(Request $request, $id, BatchTagihanService $batchTagihanService)
     {
+        $request->validate([
+            'action' => ['required', 'in:validate,edit,reject'],
+            'angka_meter' => ['required_if:action,edit', 'nullable', 'numeric', 'min:0', 'max:9999999'],
+            'catatan' => ['nullable', 'string', 'max:500'],
+        ]);
+
         $bacaan = BacaanMeter::with('unit')->findOrFail($id);
         $action = $request->input('action'); // validate | edit | reject
         $user = Auth::user();
@@ -348,7 +355,7 @@ class DashboardController extends Controller
         $existingPeriods = Tagihan::query()->distinct()->pluck('priode')->all();
         $periodeOptions = $this->buildPeriodeOptions($existingPeriods);
 
-        $query = Tagihan::with(['unit.blok', 'bacaanMeter'])
+        $query = Tagihan::with(['unit.blok', 'bacaanMeter', 'pembayarans'])
             ->when($selectedPeriode !== '', function ($q) use ($selectedPeriode) {
                 $q->where('priode', $selectedPeriode);
             })
@@ -416,7 +423,126 @@ class DashboardController extends Controller
             'duration' => '< 1 dtk',
         ];
 
-        return view('admin.tagihan', compact('tagihans', 'bloks', 'periodeStr', 'periodeOptions', 'selectedPeriode', 'selectedBlok', 'selectedStatus', 'search', 'batchInfo', 'totalTerflagCount'));
+        $allUnits = UnitHunian::with('blok')
+            ->orderBy('nomor_rumah')
+            ->get();
+
+        $tarifTiers = TarifAir::query()
+            ->orderBy('batas_bawah')
+            ->orderBy('id')
+            ->get(['blok_konsumsi', 'batas_bawah', 'batas_atas', 'tarif_per_m3']);
+
+        return view('admin.tagihan', compact(
+            'tagihans',
+            'bloks',
+            'allUnits',
+            'tarifTiers',
+            'periodeStr',
+            'periodeOptions',
+            'selectedPeriode',
+            'selectedBlok',
+            'selectedStatus',
+            'search',
+            'batchInfo',
+            'totalTerflagCount'
+        ));
+    }
+
+    /**
+     * Input Manual Tunggakan Bulan-Bulan Sebelumnya oleh Admin (Migrasi Data Lama)
+     */
+    public function storeTagihanManual(Request $request, BatchTagihanService $batchTagihanService)
+    {
+        $validated = $request->validate([
+            'unit_id' => ['required', 'integer', 'exists:unit_hunians,id'],
+            'bulan' => ['required', 'integer', 'between:1,12'],
+            'tahun' => ['required', 'integer', 'between:2020,2099'],
+            'volume_pemakaian' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'total_tagihan' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+        ], [
+            'unit_id.required' => 'Unit hunian wajib dipilih.',
+            'unit_id.exists' => 'Unit hunian tidak ditemukan.',
+            'bulan.required' => 'Bulan periode tunggakan wajib dipilih.',
+            'bulan.between' => 'Bulan periode harus antara 1 sampai 12.',
+            'tahun.required' => 'Tahun periode tunggakan wajib diisi.',
+        ]);
+
+        $unit = UnitHunian::with('blok')->findOrFail((int) $validated['unit_id']);
+        $tahun = (int) $validated['tahun'];
+        $bulan = (int) $validated['bulan'];
+        $priode = sprintf('%04d-%02d', $tahun, $bulan);
+        $periodeDate = Carbon::createFromDate($tahun, $bulan, 1);
+        $periodeLabel = $periodeDate->translatedFormat('F Y');
+
+        $alreadyExists = Tagihan::query()
+            ->where('unit_id', $unit->id)
+            ->where('priode', $priode)
+            ->exists();
+
+        if ($alreadyExists) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('error', "Tagihan untuk Unit {$unit->nomor_rumah} pada periode {$periodeLabel} sudah ada di sistem.");
+        }
+
+        $hasManualNominal = $request->filled('total_tagihan') && (float) $validated['total_tagihan'] > 0;
+        $hasVolume = $request->filled('volume_pemakaian') && (int) $validated['volume_pemakaian'] >= 0;
+
+        if (! $hasManualNominal && ! $hasVolume) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->withErrors([
+                    'total_tagihan' => 'Isi nominal tagihan pokok (Rp) atau volume pemakaian (m³) untuk menghitung otomatis.',
+                ]);
+        }
+
+        $volume = $hasVolume ? (int) $validated['volume_pemakaian'] : 0;
+        $defaultTarifId = TarifAir::query()->orderBy('batas_bawah')->orderBy('id')->value('id');
+
+        if ($hasManualNominal) {
+            $totalTagihan = (float) $validated['total_tagihan'];
+            $biayaAdmin = 0.0;
+            $tarifId = $defaultTarifId;
+        } else {
+            $kalkulasi = $batchTagihanService->hitungTagihanProgresif($volume);
+            $totalTagihan = (float) $kalkulasi['total_tagihan'];
+            $biayaAdmin = (float) $kalkulasi['biaya_admin'];
+            $tarifId = TarifAir::query()->whereKey($kalkulasi['tarif_utama_id'])->exists()
+                ? (int) $kalkulasi['tarif_utama_id']
+                : $defaultTarifId;
+        }
+
+        $denda = Tagihan::hitungDendaUntukPeriode($priode);
+
+        Tagihan::create([
+            'unit_id' => $unit->id,
+            'bacaan_meter_id' => null,
+            'tarif_id' => $tarifId,
+            'priode' => $priode,
+            'volume_pemakaian' => $volume,
+            'denda' => $denda,
+            'biaya_admin' => $biayaAdmin,
+            'jumlah_tunggakan' => 0,
+            'total_tagihan' => $totalTagihan,
+            'status_bayar' => 'belum_lunas',
+            'tgl_terbit' => $periodeDate->copy()->startOfMonth()->toDateString(),
+            'tgl_jatuh_tempo' => $periodeDate->copy()->day(20)->toDateString(),
+        ]);
+
+        $dendaInfo = $denda > 0 ? ' + Denda Rp '.number_format($denda, 0, ',', '.') : '';
+
+        AuditLog::create([
+            'user_id' => Auth::id(),
+            'aktivitas' => "Menambahkan tunggakan manual (migrasi data lama) Unit {$unit->nomor_rumah} periode {$periodeLabel} sebesar Rp ".number_format($totalTagihan, 0, ',', '.').$dendaInfo,
+            'ip_address' => $request->ip(),
+            'timestamp' => Carbon::now(),
+        ]);
+
+        return redirect()
+            ->route('admin.tagihan')
+            ->with('success', "Tunggakan manual Unit {$unit->nomor_rumah} periode {$periodeLabel} (Rp ".number_format($totalTagihan, 0, ',', '.').$dendaInfo.') berhasil ditambahkan.');
     }
 
     /**
@@ -541,16 +667,18 @@ class DashboardController extends Controller
 
     /**
      * 4. Pembayaran (Pencatatan Transaksi)
-     * Sesuai SRS Page 11 & Lampiran B (d)
+     * Mendukung tampilan seluruh tunggakan per unit, denda otomatis (>= 2 bulan = Rp 10.000),
+     * serta pembayaran fleksibel: 1 bulan saja, beberapa bulan terpilih, atau bayar sekaligus.
      */
     public function pembayaran(Request $request)
     {
         $now = Carbon::now();
         $periodeStr = $now->translatedFormat('F Y');
 
-        // Daftar tagihan belum lunas untuk panel kanan
-        $unpaidBills = Tagihan::with(['unit.blok', 'bacaanMeter'])
+        // Daftar tagihan belum lunas diurutkan dari periode paling lama
+        $unpaidBills = Tagihan::with(['unit.blok', 'bacaanMeter', 'pembayarans'])
             ->where('status_bayar', '!=', 'lunas')
+            ->orderBy('priode', 'asc')
             ->orderBy('id', 'asc')
             ->get();
 
@@ -558,58 +686,246 @@ class DashboardController extends Controller
         $selectedTagihanId = $request->get('tagihan_id');
         $selectedTagihan = null;
         if ($selectedTagihanId) {
-            $selectedTagihan = Tagihan::with(['unit.blok'])->find($selectedTagihanId);
+            $selectedTagihan = $unpaidBills->firstWhere('id', (int) $selectedTagihanId)
+                ?? Tagihan::with(['unit.blok', 'pembayarans'])->find($selectedTagihanId);
         } elseif ($unpaidBills->isNotEmpty()) {
             $selectedTagihan = $unpaidBills->first();
         }
 
+        // Susun rincian tunggakan per unit agar Admin bisa bayar 1 bulan saja atau sekaligus
+        $unpaidByUnit = [];
+        $unitUnpaidCounts = [];
+        foreach ($unpaidBills as $bill) {
+            $unitId = (int) $bill->unit_id;
+            $unitUnpaidCounts[$unitId] = ($unitUnpaidCounts[$unitId] ?? 0) + 1;
+
+            $ym = preg_match('/^\d{4}-\d{2}$/', (string) $bill->priode) === 1
+                ? substr((string) $bill->priode, 2, 2).substr((string) $bill->priode, 5, 2)
+                : $now->format('ym');
+            $kode = $bill->kode_tagihan ?? ('TGH-'.$ym.'-'.str_pad((string) $bill->id, 4, '0', STR_PAD_LEFT));
+            $periodeLabel = preg_match('/^\d{4}-\d{2}$/', (string) $bill->priode) === 1
+                ? Carbon::createFromFormat('Y-m', (string) $bill->priode)->translatedFormat('M Y')
+                : (string) ($bill->priode ?: '—');
+
+            $dendaEfektif = $bill->getDendaEfektif($now);
+            $sudahDibayar = $bill->getTotalTerbayar();
+            $sisaKewajiban = $bill->getSisaKewajiban($now);
+
+            $unpaidByUnit[$unitId][] = [
+                'id' => (string) $bill->id,
+                'unit_id' => $unitId,
+                'unit' => (string) ($bill->unit->nomor_rumah ?? '—'),
+                'warga' => (string) ($bill->unit->nama_pemilik ?? 'Warga'),
+                'blok' => (string) ($bill->unit->blok->nama_blok ?? 'Blok'),
+                'kode' => $kode,
+                'priode_raw' => (string) $bill->priode,
+                'periode' => $periodeLabel,
+                'vol' => (float) ($bill->volume_pemakaian ?? 0),
+                'pokok' => (float) $bill->total_tagihan,
+                'denda' => $dendaEfektif,
+                'sudah_dibayar' => $sudahDibayar,
+                'total' => $sisaKewajiban,
+                'selisih_bulan' => Tagihan::hitungSelisihBulan($bill->priode, $now),
+                'status_bayar' => (string) $bill->status_bayar,
+                'is_manual' => $bill->bacaan_meter_id === null,
+            ];
+        }
+
+        $totalPiutangPokok = (float) $unpaidBills->sum('total_tagihan');
+        $totalPiutangDenda = (float) $unpaidBills->sum(fn (Tagihan $t): float => $t->getDendaEfektif($now));
+        $totalPiutangKewajiban = (float) $unpaidBills->sum(fn (Tagihan $t): float => $t->getSisaKewajiban($now));
+        $totalUnitMenunggak = count($unitUnpaidCounts);
+
         $totalTerflagCount = BacaanMeter::where('status_verifikasi', 'ter_flag')->count();
 
-        return view('admin.pembayaran', compact('unpaidBills', 'selectedTagihan', 'periodeStr', 'totalTerflagCount'));
+        return view('admin.pembayaran', compact(
+            'unpaidBills',
+            'selectedTagihan',
+            'unpaidByUnit',
+            'unitUnpaidCounts',
+            'totalPiutangPokok',
+            'totalPiutangDenda',
+            'totalPiutangKewajiban',
+            'totalUnitMenunggak',
+            'periodeStr',
+            'totalTerflagCount'
+        ));
     }
 
     /**
-     * Simpan Pembayaran
+     * Simpan Pembayaran (Mendukung bayar 1 bulan saja, beberapa bulan terpilih, atau bayar sekaligus)
+     * Otomatis menerapkan denda Rp 10.000 untuk tagihan yang tertunggak >= 2 bulan.
      */
     public function storePembayaran(Request $request)
     {
-        $request->validate([
-            'tagihan_id' => 'required|exists:tagihans,id',
-            'jumlah_bayar' => 'required|numeric|min:1000',
-            'metode_bayar' => 'required|in:Tunai,Transfer',
-            'tgl_bayar' => 'required|date',
+        $rawIds = $request->input('tagihan_ids');
+        if (is_array($rawIds) && count($rawIds) > 0) {
+            $normalizedIds = array_values(array_unique(array_filter(array_map('intval', $rawIds), fn (int $id): bool => $id > 0)));
+        } elseif ($request->filled('tagihan_id')) {
+            $normalizedIds = [(int) $request->input('tagihan_id')];
+        } else {
+            $normalizedIds = [];
+        }
+
+        $request->merge(['resolved_tagihan_ids' => $normalizedIds]);
+
+        $validated = $request->validate([
+            'resolved_tagihan_ids' => ['required', 'array', 'min:1'],
+            'resolved_tagihan_ids.*' => ['required', 'integer', 'exists:tagihans,id'],
+            'jumlah_bayar' => ['required', 'numeric', 'min:1000'],
+            'metode_bayar' => ['required', 'in:Tunai,Transfer'],
+            'tgl_bayar' => ['required', 'date'],
+        ], [
+            'resolved_tagihan_ids.required' => 'Pilih minimal satu bulan tagihan yang ingin dibayar.',
+            'resolved_tagihan_ids.min' => 'Pilih minimal satu bulan tagihan yang ingin dibayar.',
+            'jumlah_bayar.required' => 'Nominal pembayaran wajib diisi.',
+            'jumlah_bayar.min' => 'Nominal pembayaran minimal Rp 1.000.',
         ]);
 
-        $tagihan = Tagihan::with('unit')->findOrFail($request->tagihan_id);
-        $jumlahBayar = (float) $request->jumlah_bayar;
+        $bills = Tagihan::with(['unit', 'pembayarans'])
+            ->whereIn('id', $validated['resolved_tagihan_ids'])
+            ->orderBy('priode', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        if ($bills->isEmpty()) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->withErrors(['tagihan_ids' => 'Tagihan yang dipilih tidak ditemukan.']);
+        }
+
+        if ($bills->pluck('unit_id')->unique()->count() > 1) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->withErrors(['tagihan_ids' => 'Pembayaran sekaligus hanya dapat dilakukan untuk tagihan dari satu unit yang sama.']);
+        }
+
+        $alreadyPaidBill = $bills->first(fn (Tagihan $b): bool => $b->status_bayar === 'lunas');
+        if ($alreadyPaidBill) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->withErrors(['tagihan_ids' => "Tagihan periode {$alreadyPaidBill->priode} sudah berstatus LUNAS."]);
+        }
+
+        $now = Carbon::now();
+        $jumlahBayar = (float) $validated['jumlah_bayar'];
+        $metodeBayar = (string) $validated['metode_bayar'];
+        $tglBayar = (string) $validated['tgl_bayar'];
+        $unit = $bills->first()->unit;
         $user = Auth::user();
 
-        $pembayaran = Pembayaran::create([
-            'tagihan_id' => $tagihan->id,
-            'jumlah_bayar' => $jumlahBayar,
-            'metode_bayar' => $request->metode_bayar,
-            'tgl_bayar' => $request->tgl_bayar,
-            'status_pembayaran' => 'Sukses',
-        ]);
+        if ($bills->count() === 1) {
+            /** @var Tagihan $tagihan */
+            $tagihan = $bills->first();
+            $dendaEfektif = $tagihan->getDendaEfektif($now);
+            $sudahDibayar = $tagihan->getTotalTerbayar();
+            $totalKewajiban = (float) $tagihan->total_tagihan + $dendaEfektif;
 
-        // Aturan status: total bayar >= total tagihan -> lunas, selain itu dibayar sebagian
-        if ($jumlahBayar >= $tagihan->total_tagihan) {
-            $tagihan->status_bayar = 'lunas';
-        } else {
-            $tagihan->status_bayar = 'sebagian';
+            DB::transaction(function () use ($tagihan, $jumlahBayar, $metodeBayar, $tglBayar, $dendaEfektif, $sudahDibayar, $totalKewajiban): void {
+                Pembayaran::create([
+                    'tagihan_id' => $tagihan->id,
+                    'jumlah_bayar' => $jumlahBayar,
+                    'metode_bayar' => $metodeBayar,
+                    'tgl_bayar' => $tglBayar,
+                    'status_pembayaran' => 'Sukses',
+                ]);
+
+                $tagihan->denda = $dendaEfektif;
+                $tagihan->status_bayar = (($sudahDibayar + $jumlahBayar) >= $totalKewajiban)
+                    ? 'lunas'
+                    : 'sebagian';
+                $tagihan->save();
+            });
+
+            $periodeLabel = preg_match('/^\d{4}-\d{2}$/', (string) $tagihan->priode) === 1
+                ? Carbon::createFromFormat('Y-m', (string) $tagihan->priode)->translatedFormat('M Y')
+                : (string) $tagihan->priode;
+            $dendaLog = $dendaEfektif > 0 ? ' (termasuk denda Rp '.number_format($dendaEfektif, 0, ',', '.').')' : '';
+
+            AuditLog::create([
+                'user_id' => $user->id,
+                'aktivitas' => 'Mencatat pembayaran Rp '.number_format($jumlahBayar, 0, ',', '.')." ({$metodeBayar}) untuk Unit {$unit->nomor_rumah} periode {$periodeLabel}{$dendaLog} - Status: {$tagihan->status_bayar}",
+                'ip_address' => $request->ip(),
+                'timestamp' => $now,
+            ]);
+
+            $sisaBulanLain = Tagihan::query()
+                ->where('unit_id', $unit->id)
+                ->where('status_bayar', '!=', 'lunas')
+                ->orderBy('priode', 'asc')
+                ->get();
+
+            $sisaNote = $sisaBulanLain->count() > 0
+                ? " Masih tersisa {$sisaBulanLain->count()} bulan tunggakan lainnya pada unit ini."
+                : '';
+
+            return redirect()
+                ->route('admin.pembayaran')
+                ->with('pembayaran_success', "Pembayaran periode {$periodeLabel} untuk Unit {$unit->nomor_rumah} berhasil dicatat dengan status ".strtoupper($tagihan->status_bayar).'.'.$sisaNote);
         }
-        $tagihan->save();
+
+        // Pembayaran beberapa bulan / sekaligus
+        $totalKewajibanTerpilih = (float) $bills->sum(fn (Tagihan $b): float => $b->getSisaKewajiban($now));
+        if ($jumlahBayar < $totalKewajibanTerpilih) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->withErrors([
+                    'jumlah_bayar' => "Untuk pembayaran sekaligus ({$bills->count()} bulan), nominal bayar minimal Rp ".number_format($totalKewajibanTerpilih, 0, ',', '.').' (termasuk denda). Jika ingin membayar sebagian, pilih 1 bulan saja.',
+                ]);
+        }
+
+        $totalDendaDibayar = 0.0;
+        $periodeLabels = [];
+
+        DB::transaction(function () use ($bills, $metodeBayar, $tglBayar, $now, &$totalDendaDibayar, &$periodeLabels): void {
+            foreach ($bills as $bill) {
+                $dendaEfektif = $bill->getDendaEfektif($now);
+                $sisaBill = $bill->getSisaKewajiban($now);
+                $totalDendaDibayar += $dendaEfektif;
+
+                Pembayaran::create([
+                    'tagihan_id' => $bill->id,
+                    'jumlah_bayar' => $sisaBill,
+                    'metode_bayar' => $metodeBayar,
+                    'tgl_bayar' => $tglBayar,
+                    'status_pembayaran' => 'Sukses',
+                ]);
+
+                $bill->denda = $dendaEfektif;
+                $bill->status_bayar = 'lunas';
+                $bill->save();
+
+                $periodeLabels[] = preg_match('/^\d{4}-\d{2}$/', (string) $bill->priode) === 1
+                    ? Carbon::createFromFormat('Y-m', (string) $bill->priode)->translatedFormat('M Y')
+                    : (string) $bill->priode;
+            }
+        });
+
+        $daftarPeriodeStr = implode(', ', $periodeLabels);
+        $dendaLog = $totalDendaDibayar > 0 ? ' (termasuk total denda Rp '.number_format($totalDendaDibayar, 0, ',', '.').')' : '';
 
         AuditLog::create([
             'user_id' => $user->id,
-            'aktivitas' => 'Mencatat pembayaran Rp '.number_format($jumlahBayar, 0, ',', '.')." ({$request->metode_bayar}) untuk Unit {$tagihan->unit->nomor_rumah} - Status: {$tagihan->status_bayar}",
+            'aktivitas' => 'Mencatat pembayaran sekaligus '.$bills->count().' bulan ('.$daftarPeriodeStr.') sebesar Rp '.number_format($totalKewajibanTerpilih, 0, ',', '.')." ({$metodeBayar}) untuk Unit {$unit->nomor_rumah}{$dendaLog} - Status: lunas",
             'ip_address' => $request->ip(),
-            'timestamp' => Carbon::now(),
+            'timestamp' => $now,
         ]);
 
+        $sisaBulanLain = Tagihan::query()
+            ->where('unit_id', $unit->id)
+            ->where('status_bayar', '!=', 'lunas')
+            ->orderBy('priode', 'asc')
+            ->first();
+
+        $redirectParams = $sisaBulanLain ? ['tagihan_id' => $sisaBulanLain->id] : [];
+
         return redirect()
-            ->route('admin.pembayaran')
-            ->with('pembayaran_success', "Unit {$tagihan->unit->nomor_rumah} berhasil dicatat dengan status ".strtoupper($tagihan->status_bayar).'.');
+            ->route('admin.pembayaran', $redirectParams)
+            ->with('pembayaran_success', "Pembayaran sekaligus {$bills->count()} bulan ({$daftarPeriodeStr}) untuk Unit {$unit->nomor_rumah} sebesar Rp ".number_format($totalKewajibanTerpilih, 0, ',', '.').' berhasil dicatat (LUNAS).');
     }
 
     /**
@@ -812,7 +1128,7 @@ class DashboardController extends Controller
         $grandBelumLunas = max(0, $grandTotalTagihan - $grandTotalTerbayar);
 
         $selectedBlokModel = $selectedBlok ? $bloks->firstWhere('id', (int) $selectedBlok) : null;
-        $selectedBlokName = $selectedBlokModel ? $selectedBlokModel->nama_blok : 'Semua Blok (A – F)';
+        $selectedBlokName = $selectedBlokModel ? $selectedBlokModel->nama_blok : 'Semua Blok';
         $selectedStatusLabel = match ($selectedStatus) {
             'lunas' => 'Lunas',
             'belum_lunas' => 'Belum Lunas',
@@ -1176,7 +1492,7 @@ class DashboardController extends Controller
     public function importUnits(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|max:5120',
+            'file' => ['required', 'file', 'mimes:csv,txt', 'max:5120'],
         ]);
 
         $file = $request->file('file');
@@ -1191,15 +1507,25 @@ class DashboardController extends Controller
             return strtolower(trim(str_replace('blok', '', $item->nama_blok)));
         });
 
+        $sanitizeCsvCell = static function (string $value): string {
+            $trimmed = trim($value);
+
+            return ltrim($trimmed, "=+-@\t\r");
+        };
+
         $countSuccess = 0;
         $rowNumber = 0;
+        $maxRows = 2000;
 
         $firstLine = fgets($handle);
         rewind($handle);
         $delimiter = (strpos($firstLine, ';') !== false && strpos($firstLine, ',') === false) ? ';' : ',';
 
-        while (($data = fgetcsv($handle, 2000, $delimiter)) !== false) {
+        while (($data = fgetcsv($handle, 2000, $delimiter, '"', '\\')) !== false) {
             $rowNumber++;
+            if ($rowNumber > $maxRows + 1) {
+                break;
+            }
             if ($rowNumber === 1) {
                 if (isset($data[0]) && in_array(strtolower(trim($data[0])), ['nomor_unit', 'nomor unit', 'nomor_rumah', 'unit', 'no'])) {
                     continue;
@@ -1210,17 +1536,40 @@ class DashboardController extends Controller
                 continue;
             }
 
-            $nomorUnit = trim($data[0]);
-            $blokName = isset($data[1]) ? trim($data[1]) : '';
-            $namaPemilik = isset($data[2]) ? trim($data[2]) : 'Warga '.$nomorUnit;
-            $nomorWa = isset($data[3]) ? trim($data[3]) : '0812'.rand(10000000, 99999999);
-            $statusHuni = isset($data[4]) && strtolower(trim($data[4])) === 'kosong' ? 'Kosong' : 'Dihuni';
+            $nomorUnit = $sanitizeCsvCell((string) $data[0]);
+            if ($nomorUnit === '') {
+                continue;
+            }
+            $blokName = isset($data[1]) ? $sanitizeCsvCell((string) $data[1]) : '';
+            $namaPemilik = isset($data[2]) ? $sanitizeCsvCell((string) $data[2]) : 'Warga '.$nomorUnit;
+            $nomorWa = isset($data[3]) ? $sanitizeCsvCell((string) $data[3]) : '0812'.rand(10000000, 99999999);
+            $statusHuni = isset($data[4]) && strtolower(trim((string) $data[4])) === 'kosong' ? 'Kosong' : 'Dihuni';
 
             $cleanBlokKey = strtolower(trim(str_replace('blok', '', $blokName)));
             $blok = $allBloks->get($cleanBlokKey);
 
-            if (! $blok && preg_match('/^([a-fA-F])/i', $nomorUnit, $matches)) {
-                $blok = $allBloks->get(strtolower($matches[1]));
+            if (! $blok) {
+                if (preg_match('/^ruko/i', $nomorUnit) === 1 || $cleanBlokKey === 'ruko') {
+                    $blok = $allBloks->get('ruko');
+                    if (! $blok) {
+                        $blok = BlokHunian::firstOrCreate(
+                            ['nama_blok' => 'Ruko'],
+                            ['keterangan_wilayah' => 'Area Ruko Perumahan Grand Sulawesi Parepare']
+                        );
+                        $allBloks->put('ruko', $blok);
+                    }
+                } elseif (preg_match('/^([a-zA-Z])[\s.\-\d]/', $nomorUnit, $matches) === 1) {
+                    $letterUpper = strtoupper($matches[1]);
+                    $letterKey = strtolower($letterUpper);
+                    $blok = $allBloks->get($letterKey);
+                    if (! $blok) {
+                        $blok = BlokHunian::firstOrCreate(
+                            ['nama_blok' => 'Blok '.$letterUpper],
+                            ['keterangan_wilayah' => 'Perumahan Grand Sulawesi Parepare - Blok '.$letterUpper]
+                        );
+                        $allBloks->put($letterKey, $blok);
+                    }
+                }
             }
 
             if (! $blok) {
@@ -1257,14 +1606,14 @@ class DashboardController extends Controller
      */
     public function storeTarif(Request $request)
     {
-        $request->validate([
-            'blok_konsumsi' => 'required|string',
-            'batas_bawah' => 'required|numeric',
-            'batas_atas' => 'nullable|numeric',
-            'tarif_per_m3' => 'required|numeric',
+        $validated = $request->validate([
+            'blok_konsumsi' => ['required', 'string', 'max:100'],
+            'batas_bawah' => ['required', 'numeric', 'min:0'],
+            'batas_atas' => ['nullable', 'numeric', 'gte:batas_bawah'],
+            'tarif_per_m3' => ['required', 'numeric', 'min:0'],
         ]);
 
-        TarifAir::create($request->all());
+        TarifAir::create($validated);
 
         AuditLog::create([
             'user_id' => Auth::id(),
@@ -1387,6 +1736,10 @@ class DashboardController extends Controller
     {
         $petugas = User::findOrFail($id);
 
+        if (! $petugas->hasRole('petugas')) {
+            abort(403, 'Target akun bukan petugas lapangan.');
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|max:255',
@@ -1442,6 +1795,10 @@ class DashboardController extends Controller
     {
         $petugas = User::findOrFail($id);
 
+        if (! $petugas->hasRole('petugas')) {
+            abort(403, 'Target akun bukan petugas lapangan.');
+        }
+
         if ($petugas->id === Auth::id()) {
             return redirect()->route('admin.master', ['tab' => 'petugas'])
                 ->with('error', 'Anda tidak dapat menonaktifkan akun yang sedang digunakan.');
@@ -1449,6 +1806,10 @@ class DashboardController extends Controller
 
         $petugas->is_active = ! (bool) ($petugas->is_active ?? true);
         $petugas->save();
+
+        if (! $petugas->is_active && Schema::hasTable('sessions')) {
+            DB::table('sessions')->where('user_id', $petugas->id)->delete();
+        }
 
         $statusStr = $petugas->is_active ? 'diaktifkan kembali' : 'dinonaktifkan';
 
@@ -1469,6 +1830,10 @@ class DashboardController extends Controller
     public function destroyPetugas(Request $request, int|string $id)
     {
         $petugas = User::findOrFail($id);
+
+        if (! $petugas->hasRole('petugas')) {
+            abort(403, 'Target akun bukan petugas lapangan.');
+        }
 
         if ($petugas->id === Auth::id()) {
             return redirect()->route('admin.master', ['tab' => 'petugas'])
@@ -1693,16 +2058,26 @@ class DashboardController extends Controller
     public function updateProfile(Request $request)
     {
         $user = Auth::user();
+        $isChangingPassword = $request->filled('password');
+        $isChangingEmail = trim((string) $request->input('email', '')) !== (string) $user->email;
 
-        $validated = $request->validate([
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'max:255', 'unique:users,email,'.$user->id],
-            'password' => ['nullable', 'string', 'min:6', 'confirmed'],
-        ], [
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+        ];
+
+        if ($isChangingPassword || $isChangingEmail) {
+            $rules['current_password'] = ['required', 'current_password'];
+        }
+
+        $validated = $request->validate($rules, [
             'name.required' => 'Nama / Username wajib diisi.',
             'email.required' => 'Email login wajib diisi.',
             'email.unique' => 'Email / username tersebut sudah digunakan akun lain.',
-            'password.min' => 'Password baru minimal 6 karakter.',
+            'current_password.required' => 'Password saat ini wajib diisi untuk mengubah email atau password.',
+            'current_password.current_password' => 'Password saat ini tidak sesuai.',
+            'password.min' => 'Password baru minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
         ]);
 
@@ -1710,7 +2085,7 @@ class DashboardController extends Controller
         $user->email = $validated['email'];
         $passwordChanged = false;
 
-        if ($request->filled('password')) {
+        if ($isChangingPassword) {
             $user->password = Hash::make($validated['password']);
             $passwordChanged = true;
         }

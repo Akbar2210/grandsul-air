@@ -42,7 +42,8 @@ class QrVerificationService
         int $id,
         ?string $scannedHash = null,
         ?string $scannedSignaturePrefix = null,
-        ?string $type = null
+        ?string $type = null,
+        bool $requireSignaturePrefix = false
     ): array {
         $tagihan = null;
         if ($type === 'tagihan') {
@@ -86,16 +87,16 @@ class QrVerificationService
         $storedHashB = $signatureRecord->hash_sha256;
 
         $hashMatchesDatabase = hash_equals($storedHashB, $recalculatedHashA);
-        $hashMatchesQr = ($scannedHash === null || $scannedHash === '')
-            ? true
-            : hash_equals($recalculatedHashA, $scannedHash);
+        $hashMatchesQr = ($scannedHash !== null && $scannedHash !== '')
+            && hash_equals($recalculatedHashA, $scannedHash);
 
         $integritasHashCocok = $hashMatchesDatabase && $hashMatchesQr;
 
         $tandaTanganCocok = $this->verifyRsaSignature(
             $canonicalData,
             $signatureRecord->digital_signature,
-            $scannedSignaturePrefix
+            $scannedSignaturePrefix,
+            $requireSignaturePrefix
         );
 
         if (! $integritasHashCocok || ! $tandaTanganCocok) {
@@ -143,10 +144,19 @@ class QrVerificationService
     public function verifyRsaSignature(
         string $canonicalData,
         string $storedSignatureBase64,
-        ?string $scannedSignaturePrefix = null
+        ?string $scannedSignaturePrefix = null,
+        bool $requireSignaturePrefix = false
     ): bool {
+        if ($requireSignaturePrefix && ($scannedSignaturePrefix === null || strlen($scannedSignaturePrefix) < 16)) {
+            return false;
+        }
+
         if ($scannedSignaturePrefix !== null && $scannedSignaturePrefix !== '') {
-            if (! str_starts_with($storedSignatureBase64, $scannedSignaturePrefix)) {
+            $prefixLen = strlen($scannedSignaturePrefix);
+            if (strlen($storedSignatureBase64) < $prefixLen) {
+                return false;
+            }
+            if (! hash_equals(substr($storedSignatureBase64, 0, $prefixLen), $scannedSignaturePrefix)) {
                 return false;
             }
         }
