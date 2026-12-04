@@ -4,12 +4,15 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\BlokHunian;
+use App\Models\DigitalSignature;
 use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\TarifAir;
 use App\Models\UnitHunian;
 use App\Models\User;
+use App\Services\CyberSecurity\QrVerificationService;
 use Carbon\Carbon;
+use Database\Seeders\TunggakanDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -243,6 +246,86 @@ class TunggakanManualDanDendaTest extends TestCase
                 'total_tagihan' => 45000,
             ])
             ->assertForbidden();
+    }
+
+    public function test_tunggakan_demo_seeder_adds_two_overdue_units_idempotently(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 4, 12, 0, 0));
+
+        $this->seed(TunggakanDemoSeeder::class);
+        $this->seed(TunggakanDemoSeeder::class);
+
+        $unitD14 = UnitHunian::where('nomor_rumah', 'D-14')->firstOrFail();
+        $unitB11 = UnitHunian::where('nomor_rumah', 'B-11')->firstOrFail();
+
+        $this->assertSame(4, Tagihan::where('unit_id', $unitD14->id)->where('status_bayar', 'belum_lunas')->count());
+        $this->assertSame(5, Tagihan::where('unit_id', $unitB11->id)->where('status_bayar', 'belum_lunas')->count());
+
+        $billOctD14 = Tagihan::where('unit_id', $unitD14->id)->where('priode', '2026-10')->firstOrFail();
+        $billNovD14 = Tagihan::where('unit_id', $unitD14->id)->where('priode', '2026-11')->firstOrFail();
+
+        $this->assertEquals(10000.0, (float) $billOctD14->denda);
+        $this->assertEquals(0.0, (float) $billNovD14->denda);
+
+        // Verifikasi Skenario D (Unit E-99: nominal diubah di DB 81.000 -> 20.000 setelah ditandatangani)
+        $unitE99 = UnitHunian::where('nomor_rumah', 'E-99')->firstOrFail();
+        $tamperedBill = Tagihan::where('unit_id', $unitE99->id)->where('priode', '2026-11')->firstOrFail();
+        $storedSig = DigitalSignature::where('tagihan_id', $tamperedBill->id)->firstOrFail();
+
+        $this->assertEquals(20000.0, (float) $tamperedBill->total_tagihan);
+
+        $qrResult = app(QrVerificationService::class)->verifyScannedReceipt(
+            id: $tamperedBill->id,
+            scannedHash: $storedSig->hash_sha256,
+            scannedSignaturePrefix: substr($storedSig->digital_signature, 0, 32),
+            type: 'tagihan',
+            requireSignaturePrefix: true,
+        );
+
+        $this->assertFalse($qrResult['is_authentic']);
+        $this->assertTrue($qrResult['checks']['terdaftar_di_sistem']);
+        $this->assertFalse($qrResult['checks']['tanda_tangan_cocok']);
+        $this->assertFalse($qrResult['checks']['integritas_hash_cocok']);
+
+        $scanResponse = $this->get(route('verifikasi-nota', [
+            'id' => $tamperedBill->id,
+            'type' => 'tagihan',
+            'hash' => $storedSig->hash_sha256,
+            'sig' => substr($storedSig->digital_signature, 0, 32),
+        ]));
+        $scanResponse->assertOk();
+        $scanResponse->assertSee('NOTA TIDAK VALID / PALSU / DIMANIPULASI');
+        $scanResponse->assertDontSee('images/ttd-pengelola.png');
+
+        // Verifikasi Skenario D (Unit E-99: nominal diubah di DB 81.000 -> 20.000 setelah ditandatangani)
+        $unitE99 = UnitHunian::where('nomor_rumah', 'E-99')->firstOrFail();
+        $tamperedBill = Tagihan::where('unit_id', $unitE99->id)->where('priode', '2026-11')->firstOrFail();
+        $storedSig = \App\Models\DigitalSignature::where('tagihan_id', $tamperedBill->id)->firstOrFail();
+
+        $this->assertEquals(20000.0, (float) $tamperedBill->total_tagihan);
+
+        $qrResult = app(\App\Services\CyberSecurity\QrVerificationService::class)->verifyScannedReceipt(
+            id: $tamperedBill->id,
+            scannedHash: $storedSig->hash_sha256,
+            scannedSignaturePrefix: substr($storedSig->digital_signature, 0, 32),
+            type: 'tagihan',
+            requireSignaturePrefix: true,
+        );
+
+        $this->assertFalse($qrResult['is_authentic']);
+        $this->assertTrue($qrResult['checks']['terdaftar_di_sistem']);
+        $this->assertFalse($qrResult['checks']['tanda_tangan_cocok']);
+        $this->assertFalse($qrResult['checks']['integritas_hash_cocok']);
+
+        $scanResponse = $this->get(route('verifikasi-nota', [
+            'id' => $tamperedBill->id,
+            'type' => 'tagihan',
+            'hash' => $storedSig->hash_sha256,
+            'sig' => substr($storedSig->digital_signature, 0, 32),
+        ]));
+        $scanResponse->assertOk();
+        $scanResponse->assertSee('NOTA TIDAK VALID / PALSU / DIMANIPULASI');
+        $scanResponse->assertDontSee('images/ttd-pengelola.png');
     }
 
     private function createUserWithRole(string $role): User
