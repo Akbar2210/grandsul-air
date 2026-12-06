@@ -21,7 +21,7 @@
             min-height: 297mm;
             margin: 0 auto;
             background: #FFFFFF;
-            padding: 18mm 22mm 20mm 22mm;
+            padding: 14mm 20mm 14mm 20mm;
             box-sizing: border-box;
         }
         @media print {
@@ -156,15 +156,15 @@
         </div>
 
         {{-- ==================== TANDA TANGAN ==================== --}}
-        <div class="mt-10 text-[13.5px] leading-relaxed text-[#111827]">
+        <div class="mt-7 text-[13px] leading-relaxed text-[#111827] break-inside-avoid">
             <p>Makassar, {{ $surat['tanggal_surat'] }}</p>
 
-            <div class="mt-4">
+            <div class="mt-3">
                 <p class="font-bold">PT. ARISTA JAYA</p>
                 <p>General Kontraktor dan Real Estate</p>
                 <p class="mt-1">Ttd,</p>
 
-                <div class="h-20"></div>
+                <div class="h-16"></div>
 
                 <p class="font-bold underline underline-offset-4">Ir. Muh. Arief Mone, MT</p>
                 <p>Direktur</p>

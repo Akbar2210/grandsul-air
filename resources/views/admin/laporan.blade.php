@@ -12,7 +12,7 @@
     @media print {
         @page {
             size: A4 portrait;
-            margin: 12mm 13mm 12mm 13mm;
+            margin: 0;
         }
         aside,
         #app-topbar,
@@ -28,119 +28,11 @@
         }
         .print-only {
             display: block !important;
-            font-family: Arial, Helvetica, sans-serif;
-            color: #000000;
-            font-size: 9.5px;
-            line-height: 1.35;
         }
-        .print-only .header-box {
-            border-bottom: 2px solid #000000;
-            padding-bottom: 8px;
-            margin-bottom: 10px;
+        .print-only .report-sheet {
+            padding: 14mm 16mm;
         }
-        .print-only .header-title {
-            font-size: 15px;
-            font-weight: bold;
-            color: #000000;
-            margin: 0;
-        }
-        .print-only .header-sub {
-            font-size: 9.5px;
-            color: #000000;
-            margin: 3px 0 0 0;
-        }
-        .print-only .meta-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 10px;
-            font-size: 9.5px;
-            color: #000000;
-        }
-        .print-only .meta-table td {
-            padding: 2px 0;
-        }
-        .print-only .summary-table {
-            width: 100%;
-            border-collapse: separate;
-            border-spacing: 6px 0;
-            margin: 0 -6px 12px -6px;
-        }
-        .print-only .summary-card {
-            border: 1px solid #000000;
-            background: #FFFFFF;
-            padding: 8px 10px;
-            vertical-align: top;
-        }
-        .print-only .summary-label {
-            font-size: 8px;
-            font-weight: bold;
-            color: #000000;
-            text-transform: uppercase;
-            margin: 0 0 3px 0;
-        }
-        .print-only .summary-value {
-            font-size: 12.5px;
-            font-weight: bold;
-            font-family: monospace;
-            color: #000000;
-            margin: 0;
-        }
-        .print-only .summary-value.paid { color: #000000; }
-        .print-only .summary-value.unpaid { color: #000000; }
-        .print-only .summary-foot {
-            font-size: 8px;
-            color: #000000;
-            margin: 3px 0 0 0;
-        }
-        .print-only .section-heading {
-            font-size: 10px;
-            font-weight: bold;
-            color: #000000;
-            margin: 0 0 5px 0;
-        }
-        .print-only .data-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 8.8px;
-            color: #000000;
-        }
-        .print-only .data-table th {
-            background: #000000 !important;
-            color: #FFFFFF !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-            font-weight: bold;
-            text-transform: uppercase;
-            padding: 5px;
-            border: 1px solid #000000;
-        }
-        .print-only .data-table td {
-            padding: 4.5px 5px;
-            border: 1px solid #000000;
-            color: #000000;
-        }
-        .print-only .data-table tfoot td {
-            background: #F2F2F2 !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-            font-weight: bold;
-            border-top: 2px solid #000000;
-            padding: 5px;
-            color: #000000;
-        }
-        .print-only .text-left { text-align: left; }
-        .print-only .text-center { text-align: center; }
-        .print-only .text-right { text-align: right; }
-        .print-only .mono { font-family: monospace; }
-        .print-only .text-paid { color: #000000; font-weight: bold; }
-        .print-only .text-unpaid { color: #000000; font-weight: bold; }
-        .print-only .footer {
-            margin-top: 12px;
-            padding-top: 6px;
-            border-top: 1px solid #000000;
-            font-size: 8.5px;
-            color: #000000;
-        }
+        @include('admin.partials.laporan-print-styles')
     }
 </style>
 

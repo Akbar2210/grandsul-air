@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Models\BacaanMeter;
 use App\Models\Notifikasi;
+use Carbon\Carbon;
+use Illuminate\Support\Carbon as SupportCarbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
@@ -26,6 +28,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        app()->setLocale('id');
+        Carbon::setLocale('id');
+        SupportCarbon::setLocale('id');
+
         if (request()->header('x-forwarded-proto') === 'https' || str_contains(request()->header('host', ''), 'trycloudflare.com')) {
             URL::forceScheme('https');
             Vite::useHotFile(storage_path('framework/cache/disabled_hot'));

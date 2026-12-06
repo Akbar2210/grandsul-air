@@ -4,30 +4,6 @@
 @section('page-title', 'Tagihan')
 @section('page-subtitle', 'Proses tagihan massal bertarif progresif secara asinkron')
 
-@section('page-actions')
-<div class="flex flex-wrap items-center gap-2">
-    <button type="button"
-            onclick="window.dispatchEvent(new CustomEvent('open-manual-tagihan-modal'))"
-            class="px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer transition-colors">
-        <svg class="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
-        </svg>
-        <span>Tambah Tunggakan Manual</span>
-    </button>
-
-    <form action="{{ route('admin.tagihan.batch') }}" method="POST">
-        @csrf
-        <input type="hidden" name="periode" value="{{ $selectedPeriode ?: now()->format('Y-m') }}">
-        <button type="submit" class="btn-cyan-cta px-4 py-2.5 text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer">
-            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/>
-            </svg>
-            <span>Proses Tagihan (Batch)</span>
-        </button>
-    </form>
-</div>
-@endsection
-
 @section('content')
 @php
     $nowCarbon = now();
@@ -186,23 +162,34 @@
                 </h3>
                 <p class="text-xs text-[#64748B] mt-0.5">Antrean data meteran valid dari Petugas & hasil tinjauan Admin siap dieksekusi menjadi nota rekening</p>
             </div>
-            <div class="flex items-center gap-2 self-start sm:self-auto">
+            <div class="flex flex-wrap items-center gap-3 self-start sm:self-auto">
                 @if(($batchInfo['unbilled_count'] ?? 0) > 0)
-                <span class="text-xs font-bold text-[#2563EB] font-mono px-3 py-1.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] flex items-center gap-1.5 shadow-2xs">
+                <span class="text-xs font-bold text-[#2563EB] font-mono inline-flex items-center gap-1.5">
                     <svg class="w-3.5 h-3.5 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg>
                     <span>{{ $batchInfo['unbilled_count'] }} / {{ $batchInfo['total_target'] }} Data Valid Siap Diproses</span>
                 </span>
                 @else
-                <span class="text-xs font-bold text-[#14532D] font-mono px-3 py-1.5 rounded-lg bg-[#DCFCE7] border border-[#22C55E] flex items-center gap-1.5 shadow-2xs">
+                <span class="text-xs font-bold text-[#14532D] font-mono inline-flex items-center gap-1.5">
                     <svg class="w-3.5 h-3.5 text-[#16A34A]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
                     <span>Antrean Kosong (0 Unit Siap Diproses)</span>
                 </span>
                 @endif
                 @if(($batchInfo['processed'] ?? 0) > 0)
-                <span class="text-xs font-extrabold text-[#0F172A] font-mono tabular-nums px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1]">
-                    {{ $batchInfo['processed'] }} / {{ $batchInfo['total_target'] }} Tagihan Terbit
+                <span class="text-xs font-extrabold text-[#0F172A] font-mono tabular-nums">
+                    <span class="text-[#94A3B8] mr-2 font-normal">&bull;</span>{{ $batchInfo['processed'] }} / {{ $batchInfo['total_target'] }} Tagihan Terbit
                 </span>
                 @endif
+
+                <form action="{{ route('admin.tagihan.batch') }}" method="POST">
+                    @csrf
+                    <input type="hidden" name="periode" value="{{ $selectedPeriode ?: now()->format('Y-m') }}">
+                    <button type="submit" class="btn-cyan-cta px-4 py-2.5 text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer">
+                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/>
+                        </svg>
+                        <span>Proses Tagihan (Batch)</span>
+                    </button>
+                </form>
             </div>
         </div>
 
@@ -216,8 +203,16 @@
 
     {{-- ==================== TABEL DAFTAR TAGIHAN ==================== --}}
     <div class="bg-white rounded-xl border border-[#CBD5E1] shadow-sm overflow-hidden">
-        <div class="px-6 py-3.5 border-b border-[#F1F5F9] flex items-center justify-between">
+        <div class="px-6 py-3.5 border-b border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-bold text-[#0F172A]">Daftar Tagihan & Nota Rekening Pelanggan</h3>
+            <button type="button"
+                    onclick="window.dispatchEvent(new CustomEvent('open-manual-tagihan-modal'))"
+                    class="px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer transition-colors">
+                <svg class="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+                </svg>
+                <span>Tambah Tunggakan Manual</span>
+            </button>
         </div>
 
         <div class="overflow-x-auto">
@@ -242,7 +237,7 @@
                                 ? substr((string) $t->priode, 2, 2).substr((string) $t->priode, 5, 2)
                                 : '2611';
                             $labelPeriodeRow = preg_match('/^\d{4}-\d{2}$/', (string) $t->priode) === 1
-                                ? \Carbon\Carbon::createFromFormat('Y-m', (string) $t->priode)->translatedFormat('M Y')
+                                ? \Carbon\Carbon::createFromFormat('!Y-m', (string) $t->priode)->translatedFormat('M Y')
                                 : (string) $t->priode;
                             $dendaEfektif = $t->getDendaEfektif();
                             $totalKewajiban = (float) $t->total_tagihan + $dendaEfektif;
@@ -275,11 +270,9 @@
                                 Rp {{ number_format($totalKewajiban, 0, ',', '.') }}
                             </div>
                             @if($dendaEfektif > 0)
-                            <div class="mt-0.5 flex items-center gap-1 font-sans">
-                                <span class="text-[10px] text-[#64748B]">Pokok Rp {{ number_format($t->total_tagihan, 0, ',', '.') }}</span>
-                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-[#FEF2F2] text-[#B91C1C] border border-[#FCA5A5] text-[9px] font-bold">
-                                    + Denda Rp {{ number_format($dendaEfektif, 0, ',', '.') }}
-                                </span>
+                            <div class="mt-0.5 flex items-center gap-1 font-sans text-[10px]">
+                                <span class="text-[#64748B]">Pokok Rp {{ number_format($t->total_tagihan, 0, ',', '.') }}</span>
+                                <span class="font-semibold text-[#DC2626]">+ Denda Rp {{ number_format($dendaEfektif, 0, ',', '.') }}</span>
                             </div>
                             @endif
                         </td>
@@ -342,10 +335,11 @@
     </div>
 
     {{-- ==================== MODAL INPUT TUNGGAKAN MANUAL (MIGRASI DATA LAMA) ==================== --}}
-    <div x-show="manualModalOpen"
-         x-cloak
-         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/60 backdrop-blur-xs"
-         @click.self="manualModalOpen = false">
+    <template x-teleport="body">
+        <div x-show="manualModalOpen"
+             x-cloak
+             class="fixed inset-0 z-[999] mt-0 flex items-center justify-center p-4 bg-[#0F172A]/60 backdrop-blur-xs"
+             @click.self="manualModalOpen = false">
         <div class="bg-white rounded-2xl border border-[#CBD5E1] shadow-2xl w-full max-w-lg overflow-hidden">
             <div class="px-6 py-4 border-b border-[#F1F5F9] bg-[#F8FAFC] flex items-center justify-between gap-3">
                 <div>
@@ -442,7 +436,8 @@
                 </div>
             </form>
         </div>
-    </div>
+        </div>
+    </template>
 
 </div>
 @endsection

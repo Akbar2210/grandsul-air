@@ -138,7 +138,7 @@
             : ($totalTagihanDb + $denda);
 
         try {
-            $periodeDate = \Carbon\Carbon::createFromFormat('Y-m', (string) $tagihan->priode);
+            $periodeDate = \Carbon\Carbon::createFromFormat('!Y-m', (string) $tagihan->priode);
             $periodeLabel = strtoupper($periodeDate->translatedFormat('F Y'));
         } catch (\Throwable) {
             $periodeLabel = strtoupper(\Carbon\Carbon::now()->translatedFormat('F Y'));

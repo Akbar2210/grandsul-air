@@ -410,8 +410,16 @@ class BatchTagihanService
         $romawi = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][$now->month - 1] ?? 'XI';
         $nomorSurat = 'No. '.(490 + (int) $unit->id)."/J-DEV/GS/{$romawi}/{$now->year}";
 
-        $periodeAwal = Carbon::parse($tagihans->first()->priode ?? $now)->translatedFormat('F');
-        $periodeAkhir = Carbon::parse($tagihans->last()->priode ?? $now)->translatedFormat('F Y');
+        $firstPriode = (string) ($tagihans->first()->priode ?? '');
+        $lastPriode = (string) ($tagihans->last()->priode ?? '');
+        $periodeAwal = (preg_match('/^\d{4}-\d{2}$/', $firstPriode) === 1
+            ? Carbon::createFromFormat('!Y-m', $firstPriode)
+            : $now->copy()
+        )->translatedFormat('F');
+        $periodeAkhir = (preg_match('/^\d{4}-\d{2}$/', $lastPriode) === 1
+            ? Carbon::createFromFormat('!Y-m', $lastPriode)
+            : $now->copy()
+        )->translatedFormat('F Y');
 
         return [
             'unit_id' => $unit->id,

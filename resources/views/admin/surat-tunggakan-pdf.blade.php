@@ -6,13 +6,13 @@
     <style>
         @page {
             size: A4 portrait;
-            margin: 18mm 22mm 20mm 22mm;
+            margin: 14mm 20mm 14mm 20mm;
         }
         body {
             font-family: DejaVu Sans, Arial, Helvetica, sans-serif;
             color: #111827;
-            font-size: 12px;
-            line-height: 1.65;
+            font-size: 11.5px;
+            line-height: 1.55;
             margin: 0;
             padding: 0;
         }
@@ -37,10 +37,10 @@
             padding-bottom: 6px;
         }
         .kop-logo-box {
-            width: 58px;
-            height: 58px;
+            width: 54px;
+            height: 54px;
             border: 2.5px solid #334155;
-            line-height: 58px;
+            line-height: 48px;
             text-align: center;
             font-family: DejaVu Serif, Georgia, serif;
             font-size: 24px;
@@ -78,7 +78,7 @@
         }
         .judul-wrap {
             text-align: center;
-            margin: 22px 0 24px 0;
+            margin: 14px 0 16px 0;
         }
         .judul-main {
             font-size: 15px;
@@ -95,19 +95,19 @@
             margin: 4px 0 0 0;
         }
         p {
-            margin: 0 0 12px 0;
+            margin: 0 0 9px 0;
         }
         .indent {
             text-indent: 34px;
             text-align: justify;
         }
         .rincian-wrap {
-            margin: 14px 0 18px 34px;
+            margin: 10px 0 14px 34px;
         }
         .rincian-table {
             width: 390px;
             border-collapse: collapse;
-            font-size: 12px;
+            font-size: 11.5px;
         }
         .rincian-table td {
             padding: 4px 2px;
@@ -132,12 +132,13 @@
             padding-top: 7px;
         }
         .ttd-wrap {
-            margin-top: 34px;
-            font-size: 12px;
-            line-height: 1.5;
+            margin-top: 22px;
+            font-size: 11.5px;
+            line-height: 1.45;
+            page-break-inside: avoid;
         }
         .ttd-space {
-            height: 64px;
+            height: 52px;
         }
         .ttd-name {
             font-weight: bold;
@@ -219,7 +220,7 @@
         <p>Ttd,</p>
         <div class="ttd-space"></div>
         <p class="ttd-name" style="margin-bottom: 2px;">Ir. Muh. Arief Mone, MT</p>
-        <p>Direktur</p>
+        <p style="margin-bottom: 0;">Direktur</p>
     </div>
 </body>
 </html>
