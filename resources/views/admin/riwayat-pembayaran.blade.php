@@ -69,16 +69,17 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs table-fixed min-w-[760px]">
+            <table class="w-full text-left text-xs table-fixed min-w-[860px]">
                 <thead>
                     <tr class="bg-[#F8FAFC] border-b border-[#CBD5E1] text-[#0F172A] font-bold uppercase tracking-wider text-[11px]">
-                        <th class="py-3 px-5 w-[16%] whitespace-nowrap">ID Pembayaran</th>
-                        <th class="py-3 px-4 w-[14%] whitespace-nowrap">Tanggal</th>
-                        <th class="py-3 px-4 w-[10%] whitespace-nowrap">Unit</th>
-                        <th class="py-3 px-4 w-[24%] whitespace-nowrap">Warga</th>
-                        <th class="py-3 px-4 w-[14%] whitespace-nowrap">Nominal</th>
-                        <th class="py-3 px-4 w-[11%] whitespace-nowrap">Metode</th>
-                        <th class="py-3 px-5 w-[11%] text-center whitespace-nowrap">Status</th>
+                        <th class="py-3 px-5 w-[15%] whitespace-nowrap">ID Pembayaran</th>
+                        <th class="py-3 px-4 w-[12%] whitespace-nowrap">Tanggal</th>
+                        <th class="py-3 px-4 w-[8%] whitespace-nowrap">Unit</th>
+                        <th class="py-3 px-4 w-[21%] whitespace-nowrap">Warga</th>
+                        <th class="py-3 px-4 w-[13%] whitespace-nowrap">Nominal</th>
+                        <th class="py-3 px-4 w-[10%] whitespace-nowrap">Metode</th>
+                        <th class="py-3 px-4 w-[9%] text-center whitespace-nowrap">Status</th>
+                        <th class="py-3 px-5 w-[12%] text-center whitespace-nowrap">Nota Fisik</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[#F1F5F9]">
@@ -113,7 +114,7 @@
                                 <span class="text-[#0F172A] font-medium">{{ $p->metode_bayar }}</span>
                             </span>
                         </td>
-                        <td class="py-3 px-5 text-center whitespace-nowrap">
+                        <td class="py-3 px-4 text-center whitespace-nowrap">
                             @if($isLunas)
                             <span class="inline-flex items-center justify-center px-3 py-1 rounded-md bg-[#16A34A] text-white font-bold text-[11px] shadow-xs">
                                 <span>Lunas</span>
@@ -124,10 +125,22 @@
                             </span>
                             @endif
                         </td>
+                        <td class="py-3 px-5 text-center whitespace-nowrap">
+                            <a href="{{ route('admin.nota.cetak', $p->id) }}"
+                               target="_blank"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-normal text-[11px] transition-colors">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                    <path d="M6 9V2h12v7"></path>
+                                    <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"></path>
+                                    <rect x="6" y="14" width="12" height="8"></rect>
+                                </svg>
+                                <span>Cetak Nota</span>
+                            </a>
+                        </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="py-12 text-center text-[#64748B]">
+                        <td colspan="8" class="py-12 text-center text-[#64748B]">
                             <p class="font-semibold text-sm">Belum ada riwayat pembayaran yang tercatat.</p>
                         </td>
                     </tr>

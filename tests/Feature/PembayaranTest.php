@@ -171,4 +171,57 @@ class PembayaranTest extends TestCase
         $page->assertSee('Nov 2026');
         $page->assertSee($expectedOctCode);
     }
+
+    public function test_tagihan_page_shows_unpaid_and_partial_bills_and_hides_paid_bills_without_requeueing_batch(): void
+    {
+        ['admin' => $admin, 'tagihan' => $tagihan] = $this->createAdminAndUnpaidTagihan();
+        $kodeTagihan = 'TGH-2611-'.str_pad((string) $tagihan->id, 4, '0', STR_PAD_LEFT);
+
+        // 1. Saat belum lunas, tagihan tampil di menu Tagihan
+        $this->actingAs($admin)
+            ->get(route('admin.tagihan', ['periode' => '2026-11']))
+            ->assertOk()
+            ->assertSee($kodeTagihan)
+            ->assertSee('Belum Dibayar');
+
+        // 2. Pembayaran sebagian tetap tampil di menu Tagihan dengan status Sebagian
+        $this->actingAs($admin)->post(route('admin.pembayaran.store'), [
+            'tagihan_id' => $tagihan->id,
+            'jumlah_bayar' => 12000,
+            'metode_bayar' => 'Tunai',
+            'tgl_bayar' => '2026-11-28',
+        ])->assertRedirect(route('admin.pembayaran'));
+
+        $this->actingAs($admin)
+            ->get(route('admin.tagihan', ['periode' => '2026-11']))
+            ->assertOk()
+            ->assertSee($kodeTagihan)
+            ->assertSee('Sebagian');
+
+        // 3. Setelah pelunasan sisa tagihan, tidak tampil lagi di Tagihan (termasuk jika filter status=lunas),
+        //    tetapi masuk Riwayat Pembayaran dan tetap dihitung sudah terbit di antrean batch (unbilled_count = 0)
+        $this->actingAs($admin)->post(route('admin.pembayaran.store'), [
+            'tagihan_id' => $tagihan->id,
+            'jumlah_bayar' => 20000,
+            'metode_bayar' => 'Transfer',
+            'tgl_bayar' => '2026-11-29',
+        ])->assertRedirect(route('admin.pembayaran'));
+
+        $afterPaidResponse = $this->actingAs($admin)
+            ->get(route('admin.tagihan', ['periode' => '2026-11']));
+        $afterPaidResponse->assertOk();
+        $afterPaidResponse->assertDontSee($kodeTagihan);
+        $afterPaidResponse->assertSee('Antrean Kosong (0 Unit Siap Diproses)');
+
+        $this->actingAs($admin)
+            ->get(route('admin.tagihan', ['periode' => '2026-11', 'status' => 'lunas']))
+            ->assertOk()
+            ->assertDontSee($kodeTagihan);
+
+        $this->actingAs($admin)
+            ->get(route('admin.riwayat-pembayaran', ['periode' => '2026-11']))
+            ->assertOk()
+            ->assertSee('A-05')
+            ->assertSee('Cetak Nota');
+    }
 }

@@ -51,6 +51,13 @@
         }
     </style>
     <script>
+        window.__vtFinished = Promise.resolve();
+        window.addEventListener('pagereveal', function (e) {
+            if (e.viewTransition && e.viewTransition.finished) {
+                window.__vtFinished = e.viewTransition.finished.catch(function () {});
+            }
+        });
+
         function notificationDropdown(initial) {
             return {
                 open: false,

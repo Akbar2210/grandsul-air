@@ -352,10 +352,15 @@ class DashboardController extends Controller
         $selectedStatus = $request->get('status');
         $search = trim((string) $request->get('search', ''));
 
-        $existingPeriods = Tagihan::query()->distinct()->pluck('priode')->all();
+        $existingPeriods = Tagihan::query()
+            ->where('status_bayar', '!=', 'lunas')
+            ->distinct()
+            ->pluck('priode')
+            ->all();
         $periodeOptions = $this->buildPeriodeOptions($existingPeriods);
 
         $query = Tagihan::with(['unit.blok', 'bacaanMeter', 'pembayarans'])
+            ->where('status_bayar', '!=', 'lunas')
             ->when($selectedPeriode !== '', function ($q) use ($selectedPeriode) {
                 $q->where('priode', $selectedPeriode);
             })
@@ -369,8 +374,10 @@ class DashboardController extends Controller
             })
             ->when($search !== '', function ($q) use ($search) {
                 $q->whereHas('unit', function ($u) use ($search) {
-                    $u->where('nomor_rumah', 'like', "%{$search}%")
-                        ->orWhere('nama_pemilik', 'like', "%{$search}%");
+                    $u->where(function ($sub) use ($search) {
+                        $sub->where('nomor_rumah', 'like', "%{$search}%")
+                            ->orWhere('nama_pemilik', 'like', "%{$search}%");
+                    });
                 });
             })
             ->latest('id');
@@ -975,8 +982,12 @@ class DashboardController extends Controller
         $selectedMetode = $request->get('metode');
         $selectedStatus = $request->get('status');
 
+        $ymExpression = DB::getDriverName() === 'sqlite'
+            ? "DISTINCT strftime('%Y-%m', tgl_bayar) as ym"
+            : "DISTINCT DATE_FORMAT(tgl_bayar, '%Y-%m') as ym";
+
         $existingPaymentMonths = Pembayaran::query()
-            ->selectRaw("DISTINCT DATE_FORMAT(tgl_bayar, '%Y-%m') as ym")
+            ->selectRaw($ymExpression)
             ->pluck('ym')
             ->filter()
             ->all();

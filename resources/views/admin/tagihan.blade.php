@@ -204,7 +204,10 @@
     {{-- ==================== TABEL DAFTAR TAGIHAN ==================== --}}
     <div class="bg-white rounded-xl border border-[#CBD5E1] shadow-sm overflow-hidden">
         <div class="px-6 py-3.5 border-b border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-bold text-[#0F172A]">Daftar Tagihan & Nota Rekening Pelanggan</h3>
+            <div>
+                <h3 class="text-sm font-bold text-[#0F172A]">Daftar Tagihan & Nota Rekening Pelanggan</h3>
+                <p class="text-[11px] text-[#64748B] mt-0.5">Menampilkan tagihan aktif yang belum lunas (Belum Dibayar &amp; Sebagian). Tagihan lunas otomatis pindah ke Riwayat Pembayaran.</p>
+            </div>
             <button type="button"
                     onclick="window.dispatchEvent(new CustomEvent('open-manual-tagihan-modal'))"
                     class="px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer transition-colors">
@@ -226,7 +229,8 @@
                         <th class="py-3.5 px-4 whitespace-nowrap">Total Tagihan</th>
                         <th class="py-3.5 px-4 whitespace-nowrap">Jatuh Tempo</th>
                         <th class="py-3.5 px-4 text-center whitespace-nowrap">Status</th>
-                        <th class="py-3.5 px-5 text-center whitespace-nowrap">Nota Fisik & Aksi</th>
+                        <th class="py-3.5 px-4 text-center whitespace-nowrap">Nota Fisik</th>
+                        <th class="py-3.5 px-5 text-center whitespace-nowrap">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[#F1F5F9]">
@@ -294,32 +298,34 @@
                             </span>
                             @endif
                         </td>
+                        <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                            <a href="{{ route('admin.tagihan.nota', $t->id) }}"
+                               target="_blank"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-normal text-[11px] transition-colors">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                    <path d="M6 9V2h12v7"></path>
+                                    <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"></path>
+                                    <rect x="6" y="14" width="12" height="8"></rect>
+                                </svg>
+                                <span>Cetak Nota</span>
+                            </a>
+                        </td>
                         <td class="py-3.5 px-5 text-center whitespace-nowrap">
-                            <div class="inline-flex items-center justify-center gap-1.5">
-                                <a href="{{ route('admin.tagihan.nota', $t->id) }}"
-                                   target="_blank"
-                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-normal text-[11px] transition-colors">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
-                                        <path d="M6 9V2h12v7"></path>
-                                        <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"></path>
-                                        <rect x="6" y="14" width="12" height="8"></rect>
-                                    </svg>
-                                    <span>Cetak Nota</span>
-                                </a>
-                                @if($t->status_bayar !== 'lunas')
-                                <a href="{{ route('admin.pembayaran', ['tagihan_id' => $t->id]) }}"
-                                   class="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#2563EB] border border-[#CBD5E1] font-normal text-[11px] transition-colors">
-                                    Bayar
-                                </a>
-                                @endif
-                            </div>
+                            @if($t->status_bayar !== 'lunas')
+                            <a href="{{ route('admin.pembayaran', ['tagihan_id' => $t->id]) }}"
+                               class="inline-flex items-center px-3 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#2563EB] border border-[#CBD5E1] font-normal text-[11px] transition-colors">
+                                Bayar
+                            </a>
+                            @else
+                            <span class="text-xs font-medium text-[#94A3B8]">—</span>
+                            @endif
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="8" class="py-12 text-center text-[#64748B]">
-                            <p class="font-semibold text-sm">Belum ada data tagihan untuk filter yang dipilih.</p>
-                            <p class="text-xs text-[#94A3B8] mt-1">Tekan tombol "Proses Tagihan (Batch)" atau "Tambah Tunggakan Manual" di atas.</p>
+                        <td colspan="9" class="py-12 text-center text-[#64748B]">
+                            <p class="font-semibold text-sm">Tidak ada tagihan aktif (belum lunas) untuk filter yang dipilih.</p>
+                            <p class="text-xs text-[#94A3B8] mt-1">Tekan tombol "Proses Tagihan (Batch)" atau "Tambah Tunggakan Manual" di atas, atau cek menu Riwayat Pembayaran untuk tagihan yang sudah lunas.</p>
                         </td>
                     </tr>
                     @endforelse
