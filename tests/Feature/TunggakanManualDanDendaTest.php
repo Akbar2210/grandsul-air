@@ -300,11 +300,11 @@ class TunggakanManualDanDendaTest extends TestCase
         // Verifikasi Skenario D (Unit E-99: nominal diubah di DB 81.000 -> 20.000 setelah ditandatangani)
         $unitE99 = UnitHunian::where('nomor_rumah', 'E-99')->firstOrFail();
         $tamperedBill = Tagihan::where('unit_id', $unitE99->id)->where('priode', '2026-11')->firstOrFail();
-        $storedSig = \App\Models\DigitalSignature::where('tagihan_id', $tamperedBill->id)->firstOrFail();
+        $storedSig = DigitalSignature::where('tagihan_id', $tamperedBill->id)->firstOrFail();
 
         $this->assertEquals(20000.0, (float) $tamperedBill->total_tagihan);
 
-        $qrResult = app(\App\Services\CyberSecurity\QrVerificationService::class)->verifyScannedReceipt(
+        $qrResult = app(QrVerificationService::class)->verifyScannedReceipt(
             id: $tamperedBill->id,
             scannedHash: $storedSig->hash_sha256,
             scannedSignaturePrefix: substr($storedSig->digital_signature, 0, 32),
@@ -326,6 +326,14 @@ class TunggakanManualDanDendaTest extends TestCase
         $scanResponse->assertOk();
         $scanResponse->assertSee('NOTA TIDAK VALID / PALSU / DIMANIPULASI');
         $scanResponse->assertDontSee('images/ttd-pengelola.png');
+
+        // Membuka Cetak Nota ulang TIDAK boleh menandatangani ulang nominal hasil manipulasi (20.000)
+        $admin = $this->createUserWithRole('admin');
+        $pembayaranE99 = Pembayaran::where('tagihan_id', $tamperedBill->id)->firstOrFail();
+        $notaResponse = $this->actingAs($admin)->get(route('admin.nota.cetak', $pembayaranE99->id));
+        $notaResponse->assertOk();
+
+        $this->assertSame($storedSig->hash_sha256, $storedSig->fresh()->hash_sha256);
     }
 
     private function createUserWithRole(string $role): User

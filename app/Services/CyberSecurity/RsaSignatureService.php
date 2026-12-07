@@ -166,8 +166,9 @@ class RsaSignatureService
         $canonicalData = $this->buildCanonicalDataFromTagihan($tagihan);
         $hashSha256 = $this->generateHashSha256($canonicalData);
 
+        // Tanda tangan digital bersifat immutable: jangan pernah menandatangani ulang otomatis jika data DB diubah setelah terbit
         $existing = DigitalSignature::where('tagihan_id', $tagihan->id)->first();
-        if ($existing && hash_equals($existing->hash_sha256, $hashSha256)) {
+        if ($existing) {
             $qrPayload = $this->buildQrPayloadForTagihan($tagihan->id, $existing->hash_sha256, $existing->digital_signature, $baseUrl);
 
             return [
