@@ -78,11 +78,9 @@
             <div class="flex items-center gap-4">
                 {{-- Logo Monogram AJ --}}
                 <div class="w-20 h-20 flex items-center justify-center shrink-0">
-                    <svg viewBox="0 0 100 100" class="w-18 h-18" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M50 8L12 36V88H88V36L50 8Z" stroke="#334155" stroke-width="3.5" fill="none"/>
-                        <path d="M50 18L22 39V80H78V39L50 18Z" stroke="#64748B" stroke-width="1.5" fill="none"/>
-                        <text x="50" y="68" text-anchor="middle" font-family="Georgia, serif" font-size="36" font-weight="bold" fill="#1E293B">AJ</text>
-                    </svg>
+                    <img src="{{ asset('images/logo-arista-kop.png') }}"
+                         alt="Logo PT. Arista Jaya"
+                         class="w-16 h-auto object-contain">
                 </div>
 
                 <div class="flex-1 text-center pr-6">

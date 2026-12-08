@@ -39,21 +39,21 @@
 <div class="space-y-5 no-print">
 
     {{-- ==================== TAB MODE LAPORAN: BULANAN vs HARIAN (PER HARI) ==================== --}}
-    <div class="bg-white border border-[#CBD5E1] rounded-2xl p-2.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-1.5">
+    <div class="bg-white border border-[#CBD5E1] rounded-2xl p-2.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 min-w-0">
             <a href="{{ route('admin.laporan', ['mode' => 'bulanan', 'blok' => request('blok')]) }}"
-               class="px-4 py-2 rounded-xl text-xs font-bold transition-colors {{ $mode !== 'harian' ? 'bg-[#0F172A] text-white' : 'bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A] border border-[#CBD5E1]' }}">
+               class="px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors {{ $mode !== 'harian' ? 'bg-[#0F172A] text-white' : 'bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A] border border-[#CBD5E1]' }}">
                 Laporan Bulanan (Per Blok)
             </a>
             <a href="{{ route('admin.laporan', ['mode' => 'harian', 'tanggal' => $selectedTanggal, 'blok' => request('blok')]) }}"
-               class="px-4 py-2 rounded-xl text-xs font-bold transition-colors {{ $mode === 'harian' ? 'bg-[#0F172A] text-white' : 'bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A] border border-[#CBD5E1]' }}">
+               class="px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-colors {{ $mode === 'harian' ? 'bg-[#0F172A] text-white' : 'bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A] border border-[#CBD5E1]' }}">
                 Laporan Harian (Per Hari)
             </a>
         </div>
 
-        <div class="flex items-center gap-2">
-            <button onclick="window.print()" class="px-4 py-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-white text-[#0F172A] text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-xs">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 self-start lg:self-auto">
+            <button onclick="window.print()" class="px-4 py-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-white text-[#0F172A] text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-xs whitespace-nowrap shrink-0">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
                     <path d="M6 9V2h12v7"></path>
                     <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"></path>
                     <rect x="6" y="14" width="12" height="8"></rect>
@@ -63,8 +63,8 @@
             <a href="{{ $mode === 'harian'
                 ? route('admin.laporan.pdf', ['mode' => 'harian', 'tanggal' => $selectedTanggal, 'blok' => $selectedBlok])
                 : route('admin.laporan.pdf', ['mode' => 'bulanan', 'bulan' => $selectedBulan, 'tahun' => $selectedTahun, 'blok' => $selectedBlok, 'status' => $selectedStatus]) }}"
-               class="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold transition-colors flex items-center gap-2 shadow-xs">
-                <svg class="w-4 h-4 text-[#00F2FE]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+               class="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold transition-colors flex items-center gap-2 shadow-xs whitespace-nowrap shrink-0">
+                <svg class="w-4 h-4 text-[#00F2FE] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
                 <span>Cetak PDF</span>
             </a>
         </div>

@@ -316,24 +316,24 @@
 
                 {{-- ==================== RINCIAN TUNGGAKAN PER BULAN UNTUK UNIT TERPILIH ==================== --}}
                 <div x-show="unitBills.length > 0" class="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] overflow-hidden">
-                    <div class="px-3.5 py-2.5 border-b border-[#E2E8F0] bg-white flex flex-wrap items-center justify-between gap-2">
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-[11px] font-bold text-[#0F172A]">Rincian Tunggakan Unit <span x-text="currentUnit"></span></span>
-                            <span class="text-[11px] font-bold"
+                    <div class="px-3.5 py-2.5 border-b border-[#E2E8F0] bg-white flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="text-[11px] font-bold text-[#0F172A] truncate">Rincian Tunggakan Unit <span x-text="currentUnit"></span></span>
+                            <span class="text-[11px] font-bold whitespace-nowrap shrink-0"
                                   :class="unitBills.length >= 2 ? 'text-[#DC2626]' : 'text-[#2563EB]'"
                                   x-text="'• ' + unitBills.length + ' Bulan'"></span>
                         </div>
-                        <div x-show="unitBills.length > 1" class="flex items-center gap-1.5">
+                        <div x-show="unitBills.length > 1" class="flex items-center gap-1.5 shrink-0">
                             <button type="button"
                                     @click="selectOldestOnly()"
                                     :class="selectedIds.length === 1 && selectedIds[0] === String(unitBills[0]?.id) ? 'bg-[#0F172A] text-white border-[#0F172A]' : 'bg-white text-[#334155] border-[#CBD5E1] hover:bg-[#F1F5F9]'"
-                                    class="px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition-colors">
+                                    class="px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition-colors whitespace-nowrap">
                                 Bayar 1 Bulan
                             </button>
                             <button type="button"
                                     @click="selectAllForUnit()"
                                     :class="selectedIds.length === unitBills.length ? 'bg-[#2563EB] text-white border-[#2563EB]' : 'bg-white text-[#2563EB] border-[#BFDBFE] hover:bg-[#EFF6FF]'"
-                                    class="px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition-colors">
+                                    class="px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition-colors whitespace-nowrap">
                                 Bayar Sekaligus (<span x-text="unitBills.length"></span>)
                             </button>
                         </div>

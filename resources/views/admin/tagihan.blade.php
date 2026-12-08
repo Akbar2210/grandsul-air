@@ -154,37 +154,37 @@
 
     {{-- ==================== PEMROSESAN TAGIHAN MASSAL (BATCH) ==================== --}}
     <div class="bg-white rounded-xl border border-[#CBD5E1] p-5 sm:p-6 shadow-sm">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-            <div>
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
+            <div class="min-w-0">
                 <h3 class="text-sm font-bold text-[#0F172A] flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full {{ ($batchInfo['unbilled_count'] ?? 0) > 0 ? 'bg-[#2563EB] animate-pulse' : 'bg-[#16A34A]' }}"></span>
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0 {{ ($batchInfo['unbilled_count'] ?? 0) > 0 ? 'bg-[#2563EB] animate-pulse' : 'bg-[#16A34A]' }}"></span>
                     <span>Pemrosesan Tagihan Massal (Batch)</span>
                 </h3>
                 <p class="text-xs text-[#64748B] mt-0.5">Antrean data meteran valid dari Petugas & hasil tinjauan Admin siap dieksekusi menjadi nota rekening</p>
             </div>
-            <div class="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0 self-start xl:self-auto">
                 @if(($batchInfo['unbilled_count'] ?? 0) > 0)
-                <span class="text-xs font-bold text-[#2563EB] font-mono inline-flex items-center gap-1.5">
-                    <svg class="w-3.5 h-3.5 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg>
+                <span class="text-xs font-bold text-[#2563EB] font-mono inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <svg class="w-3.5 h-3.5 text-[#2563EB] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg>
                     <span>{{ $batchInfo['unbilled_count'] }} / {{ $batchInfo['total_target'] }} Data Valid Siap Diproses</span>
                 </span>
                 @else
-                <span class="text-xs font-bold text-[#14532D] font-mono inline-flex items-center gap-1.5">
-                    <svg class="w-3.5 h-3.5 text-[#16A34A]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                <span class="text-xs font-bold text-[#14532D] font-mono inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <svg class="w-3.5 h-3.5 text-[#16A34A] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
                     <span>Antrean Kosong (0 Unit Siap Diproses)</span>
                 </span>
                 @endif
                 @if(($batchInfo['processed'] ?? 0) > 0)
-                <span class="text-xs font-extrabold text-[#0F172A] font-mono tabular-nums">
+                <span class="text-xs font-extrabold text-[#0F172A] font-mono tabular-nums whitespace-nowrap">
                     <span class="text-[#94A3B8] mr-2 font-normal">&bull;</span>{{ $batchInfo['processed'] }} / {{ $batchInfo['total_target'] }} Tagihan Terbit
                 </span>
                 @endif
 
-                <form action="{{ route('admin.tagihan.batch') }}" method="POST">
+                <form action="{{ route('admin.tagihan.batch') }}" method="POST" class="shrink-0">
                     @csrf
                     <input type="hidden" name="periode" value="{{ $selectedPeriode ?: now()->format('Y-m') }}">
-                    <button type="submit" class="btn-cyan-cta px-4 py-2.5 text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer">
-                        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <button type="submit" class="btn-cyan-cta px-4 py-2.5 text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer whitespace-nowrap">
+                        <svg class="w-4 h-4 text-white shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/>
                         </svg>
                         <span>Proses Tagihan (Batch)</span>
@@ -203,15 +203,15 @@
 
     {{-- ==================== TABEL DAFTAR TAGIHAN ==================== --}}
     <div class="bg-white rounded-xl border border-[#CBD5E1] shadow-sm overflow-hidden">
-        <div class="px-6 py-3.5 border-b border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
-            <div>
+        <div class="px-6 py-3.5 border-b border-[#F1F5F9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0">
                 <h3 class="text-sm font-bold text-[#0F172A]">Daftar Tagihan & Nota Rekening Pelanggan</h3>
                 <p class="text-[11px] text-[#64748B] mt-0.5">Menampilkan tagihan aktif yang belum lunas (Belum Dibayar &amp; Sebagian). Tagihan lunas otomatis pindah ke Riwayat Pembayaran.</p>
             </div>
             <button type="button"
                     onclick="window.dispatchEvent(new CustomEvent('open-manual-tagihan-modal'))"
-                    class="px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer transition-colors">
-                <svg class="w-4 h-4 text-[#2563EB]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    class="px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] text-xs font-bold flex items-center gap-2 shadow-xs cursor-pointer transition-colors shrink-0 whitespace-nowrap self-start sm:self-auto">
+                <svg class="w-4 h-4 text-[#2563EB] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
                 </svg>
                 <span>Tambah Tunggakan Manual</span>

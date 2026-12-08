@@ -158,13 +158,11 @@
 
             {{-- 1. KOP NOTA MITRA --}}
             <div class="flex items-start justify-between gap-4 pb-2 border-b-2 border-[#1E293B]">
-                <div class="w-36 shrink-0 text-center">
-                    <svg viewBox="0 0 100 72" class="w-12 h-9 mx-auto" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M50 4L14 28V66H86V28L50 4Z" stroke="#1E293B" stroke-width="3.5" fill="none"/>
-                        <text x="50" y="54" text-anchor="middle" font-family="Georgia, serif" font-size="30" font-weight="bold" fill="#1E293B">AJ</text>
-                    </svg>
-                    <p class="text-[9px] font-bold tracking-wide text-[#0F172A] leading-tight mt-0.5">PT. ARISTA JAYA</p>
-                    <p class="text-[7.5px] text-[#334155] leading-tight">General Kontraktor & Real Estate</p>
+                <div class="w-40 shrink-0 text-center flex flex-col items-center justify-center">
+                    <img src="{{ asset('images/logo-arista-nota.png') }}"
+                         alt="Logo PT. Arista Jaya"
+                         class="w-32 h-auto mx-auto object-contain">
+                    <p class="text-[7.5px] text-[#334155] leading-tight mt-0.5">General Kontraktor & Real Estate</p>
                 </div>
 
                 <div class="flex-1 text-center pr-4">

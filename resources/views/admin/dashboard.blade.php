@@ -421,7 +421,7 @@
                 <h2 class="text-sm font-bold text-[#0F172A]">Data Pembacaan & Tagihan Terbaru</h2>
             </div>
             <div class="flex items-center gap-2">
-                <a href="{{ route('admin.tagihan') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-normal transition-colors shadow-xs">
+                <a href="{{ route('admin.tagihan') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-normal transition-colors shadow-xs shrink-0 whitespace-nowrap">
                     <span>Lihat Semua</span>
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
                 </a>
