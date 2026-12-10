@@ -155,7 +155,7 @@
 
         {{-- ==================== TANDA TANGAN ==================== --}}
         <div class="mt-7 text-[13px] leading-relaxed text-[#111827] break-inside-avoid">
-            <p>Makassar, {{ $surat['tanggal_surat'] }}</p>
+            <p>Parepare, {{ $surat['tanggal_surat'] }}</p>
 
             <div class="mt-3">
                 <p class="font-bold">PT. ARISTA JAYA</p>

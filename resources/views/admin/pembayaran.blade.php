@@ -64,6 +64,7 @@
     metode: 'Tunai',
     statusResult: 'lunas',
     searchKeyword: '',
+    showSuccessAlert: true,
 
     get unitBills() {
         return this.unpaidByUnit[this.currentUnitId] || [];
@@ -110,6 +111,7 @@
 
     pickBill(b) {
         const unitId = Number(b.unit_id);
+        this.showSuccessAlert = false;
         this.currentUnitId = unitId;
         this.currentUnit = b.unit;
         this.currentWarga = b.warga;
@@ -420,7 +422,9 @@
                 </div>
 
                 @if(session('pembayaran_success'))
-                <div class="p-3.5 bg-[#DCFCE7] border border-[#86EFAC] rounded-xl flex items-start gap-2.5 shadow-xs" role="status">
+                <div x-show="showSuccessAlert"
+                     x-transition.opacity.duration.150ms
+                     class="p-3.5 bg-[#DCFCE7] border border-[#86EFAC] rounded-xl flex items-start gap-2.5 shadow-xs" role="status">
                     <svg class="w-4 h-4 text-[#16A34A] shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
@@ -428,6 +432,12 @@
                         <p class="text-xs font-bold text-[#15803D]">Pembayaran berhasil</p>
                         <p class="text-[11px] text-[#166534] mt-0.5">{{ session('pembayaran_success') }}</p>
                     </div>
+                    <button type="button"
+                            @click="showSuccessAlert = false"
+                            aria-label="Tutup notifikasi"
+                            class="text-[#166534]/70 hover:text-[#166534] text-xs font-bold leading-none p-1 cursor-pointer">
+                        ✕
+                    </button>
                 </div>
                 @endif
 

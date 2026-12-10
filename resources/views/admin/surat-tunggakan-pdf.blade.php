@@ -131,14 +131,8 @@
             line-height: 1.45;
             page-break-inside: avoid;
         }
-        .ttd-qr-box {
-            margin: 6px 0 6px 8px;
-            width: 78px;
-            height: 78px;
-            border: 1px solid #334155;
-            padding: 3px;
-            background: #FFFFFF;
-            text-align: center;
+        .ttd-space {
+            height: 58px;
         }
         .ttd-name {
             font-weight: bold;
@@ -224,22 +218,11 @@
     </p>
 
     <div class="ttd-wrap">
-        <p>Makassar, {{ $surat['tanggal_surat'] }}</p>
+        <p>Parepare, {{ $surat['tanggal_surat'] }}</p>
         <p style="margin-top: 10px; margin-bottom: 2px;"><strong>PT. ARISTA JAYA</strong></p>
         <p style="margin-bottom: 2px;">General Kontraktor dan Real Estate</p>
-        <p style="margin-bottom: 4px;">Ttd.</p>
-
-        @if(! empty($qrDataUri))
-            <div class="ttd-qr-box">
-                <img src="{{ $qrDataUri }}" alt="QR Tanda Tangan Digital RSA-2048" style="width: 72px; height: 72px; display: block;">
-            </div>
-            <p style="font-size: 7.5px; color: #334155; font-weight: bold; margin: 0 0 6px 6px; letter-spacing: 0.4px;">
-                TTD DIGITAL RSA-2048
-            </p>
-        @else
-            <div style="height: 52px;"></div>
-        @endif
-
+        <p style="margin-bottom: 0;">Ttd.</p>
+        <div class="ttd-space"></div>
         <p class="ttd-name" style="margin-bottom: 2px;">Ir. Muh. Arief Mone, MT</p>
         <p style="margin-bottom: 0;">Direktur</p>
     </div>

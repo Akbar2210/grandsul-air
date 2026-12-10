@@ -655,13 +655,12 @@ class DashboardController extends Controller
     }
 
     /**
-     * Cetak / Unduh PDF Surat Penyampaian Resmi (Template PT. Arista Jaya + Logo + QR TTD RSA-2048) via DomPDF
+     * Cetak / Unduh PDF Surat Penyampaian Resmi (Template PT. Arista Jaya + Logo) via DomPDF
      */
     public function cetakSuratTunggakan(
         int $unitId,
         Request $request,
-        BatchTagihanService $suratService,
-        RsaSignatureService $rsaSignatureService
+        BatchTagihanService $suratService
     ) {
         $surat = $suratService->getSuratUntukUnit($unitId);
 
@@ -676,24 +675,9 @@ class DashboardController extends Controller
             'timestamp' => Carbon::now(),
         ]);
 
-        $logoDataUri = $this->getLogoAristaDataUri();
-        $qrDataUri = null;
-        $latestTagihan = $surat['rincian_tagihan']->last();
-
-        if ($latestTagihan instanceof Tagihan) {
-            $sigData = $rsaSignatureService->issueTagihanSignature($latestTagihan, $request->root());
-            $qrSvg = (string) QrCode::format('svg')
-                ->size(160)
-                ->margin(1)
-                ->errorCorrection('M')
-                ->generate($sigData['qr_payload']);
-            $qrDataUri = $this->qrSvgToDataUri($qrSvg);
-        }
-
         $pdf = Pdf::loadView('admin.surat-tunggakan-pdf', [
             'surat' => $surat,
-            'logoDataUri' => $logoDataUri,
-            'qrDataUri' => $qrDataUri,
+            'logoDataUri' => $this->getLogoAristaDataUri(),
         ])->setPaper('a4', 'portrait');
 
         $safeUnit = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) $surat['nomor_rumah']);
