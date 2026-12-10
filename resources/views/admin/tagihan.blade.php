@@ -229,7 +229,7 @@
                         <th class="py-3.5 px-4 whitespace-nowrap">Total Tagihan</th>
                         <th class="py-3.5 px-4 whitespace-nowrap">Jatuh Tempo</th>
                         <th class="py-3.5 px-4 text-center whitespace-nowrap">Status</th>
-                        <th class="py-3.5 px-4 text-center whitespace-nowrap">Nota Fisik</th>
+                        <th class="py-3.5 px-4 text-center whitespace-nowrap">Pratinjau Nota</th>
                         <th class="py-3.5 px-5 text-center whitespace-nowrap">Aksi</th>
                     </tr>
                 </thead>
@@ -299,6 +299,7 @@
                             @endif
                         </td>
                         <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                            @if($t->status_bayar === 'lunas')
                             <a href="{{ route('admin.tagihan.nota', $t->id) }}"
                                target="_blank"
                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-normal text-[11px] transition-colors">
@@ -315,6 +316,18 @@
                                class="inline-flex items-center ml-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#CBD5E1] font-normal text-[11px] transition-colors">
                                 PDF
                             </a>
+                            @else
+                            <a href="{{ route('admin.tagihan.nota', $t->id) }}"
+                               target="_blank"
+                               title="Lihat pratinjau nota (cetak aktif setelah lunas)"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] text-[#334155] border border-[#CBD5E1] font-normal text-[11px] transition-colors">
+                                <svg class="w-3.5 h-3.5 text-[#64748B]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                    <path d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/>
+                                    <circle cx="12" cy="12" r="3"/>
+                                </svg>
+                                <span>Lihat Nota</span>
+                            </a>
+                            @endif
                         </td>
                         <td class="py-3.5 px-5 text-center whitespace-nowrap">
                             @if($t->status_bayar !== 'lunas')

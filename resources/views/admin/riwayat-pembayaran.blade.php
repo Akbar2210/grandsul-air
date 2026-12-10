@@ -127,6 +127,7 @@
                         </td>
                         <td class="py-3 px-4 text-center whitespace-nowrap">
                             <div class="inline-flex items-center justify-center gap-1.5">
+                                @if($isLunas)
                                 <a href="{{ route('admin.nota.cetak', ['id' => $p->id, 'format' => 'pdf']) }}"
                                    target="_blank"
                                    title="Cetak Nota PDF (DomPDF)"
@@ -138,6 +139,14 @@
                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] font-normal text-[11px] transition-colors">
                                     <span>Cetak Nota</span>
                                 </a>
+                                @else
+                                <a href="{{ route('admin.nota.cetak', $p->id) }}"
+                                   target="_blank"
+                                   title="Pratinjau Nota (Cetak aktif setelah lunas)"
+                                   class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#334155] font-normal text-[11px] transition-colors">
+                                    <span>Lihat Nota</span>
+                                </a>
+                                @endif
                             </div>
                         </td>
                     </tr>

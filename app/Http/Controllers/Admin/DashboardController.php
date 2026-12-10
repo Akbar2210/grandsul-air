@@ -624,9 +624,17 @@ class DashboardController extends Controller
         $pembayaran = $tagihan->pembayarans?->sortByDesc('id')->first();
         $notaData = $this->prepareNotaViewData($tagihan, $rsaSignatureService, $batchTagihanService);
 
+        $isLunas = $tagihan->status_bayar === 'lunas';
+
+        if (! $isLunas && ($request->query('format') === 'pdf' || $request->boolean('download'))) {
+            return redirect()
+                ->route('admin.tagihan.nota', $tagihan->id)
+                ->with('error', 'Tagihan belum dilunasi. Nota PDF hanya dapat dicetak setelah pembayaran lunas.');
+        }
+
         AuditLog::create([
             'user_id' => Auth::id(),
-            'aktivitas' => "Mencetak nota fisik rekening air untuk Unit {$tagihan->unit->nomor_rumah} (Tagihan #TGH-2611-".str_pad((string) $tagihan->id, 4, '0', STR_PAD_LEFT).')',
+            'aktivitas' => ($isLunas ? 'Mencetak' : 'Melihat pratinjau')." nota rekening air untuk Unit {$tagihan->unit->nomor_rumah} (Tagihan #TGH-2611-".str_pad((string) $tagihan->id, 4, '0', STR_PAD_LEFT).')',
             'ip_address' => $request->ip(),
             'timestamp' => Carbon::now(),
         ]);
@@ -1049,9 +1057,17 @@ class DashboardController extends Controller
         $user = Auth::user();
         $notaData = $this->prepareNotaViewData($tagihan, $rsaSignatureService, $batchTagihanService);
 
+        $isLunas = $tagihan->status_bayar === 'lunas';
+
+        if (! $isLunas && ($request->query('format') === 'pdf' || $request->boolean('download'))) {
+            return redirect()
+                ->route('admin.nota.cetak', $pembayaran->id)
+                ->with('error', 'Tagihan belum dilunasi. Nota PDF hanya dapat dicetak setelah pembayaran lunas.');
+        }
+
         AuditLog::create([
             'user_id' => $user->id,
-            'aktivitas' => "Mencetak nota kriptografis resmi untuk Unit {$tagihan->unit->nomor_rumah} (Hash: ".substr($notaData['hashSha256'], 0, 10).'...)',
+            'aktivitas' => ($isLunas ? 'Mencetak' : 'Melihat pratinjau')." nota kriptografis resmi untuk Unit {$tagihan->unit->nomor_rumah} (Hash: ".substr($notaData['hashSha256'], 0, 10).'...)',
             'ip_address' => $request->ip(),
             'timestamp' => Carbon::now(),
         ]);

@@ -287,7 +287,7 @@ class GrandSulawesiRealDataSeederTest extends TestCase
         $validScan->assertSee('images/ttd-pengelola.png');
         $validScan->assertDontSee('opacity-40 grayscale');
 
-        // 3b. Scan QR valid tapi BELUM LUNAS -> tampil abu-abu / transparan
+        // 3b. Scan QR valid tapi BELUM LUNAS -> tampil abu-abu / transparan, & cetak PDF diblokir sebelum lunas
         $tagihan->refresh();
         $tagihan->status_bayar = 'belum_lunas';
         $tagihan->save();
@@ -296,6 +296,16 @@ class GrandSulawesiRealDataSeederTest extends TestCase
         $unpaidScan->assertSee('BELUM LUNAS');
         $unpaidScan->assertSee('opacity-40 grayscale');
         $unpaidScan->assertSee('bg-[#E2E8F0]/75');
+
+        $unpaidPreview = $this->actingAs($admin)->get(route('admin.tagihan.nota', $tagihan->id));
+        $unpaidPreview->assertOk();
+        $unpaidPreview->assertSee('Pratinjau Tagihan');
+        $unpaidPreview->assertDontSee('Cetak Langsung');
+        $unpaidPreview->assertDontSee('Buka PDF (DomPDF)');
+
+        $blockedPdf = $this->actingAs($admin)->get(route('admin.tagihan.nota', ['id' => $tagihan->id, 'format' => 'pdf']));
+        $blockedPdf->assertRedirect(route('admin.tagihan.nota', $tagihan->id));
+        $blockedPdf->assertSessionHas('error');
 
         // 4. Scan QR palsu / dimodifikasi -> TIDAK boleh menampilkan gambar TTD
         $tamperedUrl = preg_replace('/hash=[a-f0-9]{64}/i', 'hash='.str_repeat('0', 64), $verifyUrl);

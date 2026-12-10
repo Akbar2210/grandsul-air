@@ -87,6 +87,15 @@
                 line-height: 1.25 !important;
                 border: 1px solid #334155 !important;
             }
+            .print-blocked-sheet {
+                display: none !important;
+            }
+            .print-blocked-notice {
+                display: block !important;
+            }
+        }
+        .print-blocked-notice {
+            display: none;
         }
     </style>
 </head>
@@ -112,26 +121,44 @@
         @endif
 
         <div class="flex flex-wrap items-center justify-end gap-2">
-            <a href="{{ $pdfStreamUrl }}" target="_blank"
-               class="px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
-                <span>Buka PDF (DomPDF)</span>
-            </a>
-            <a href="{{ $pdfDownloadUrl }}"
-               class="px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
-                <span>Unduh PDF</span>
-            </a>
-            <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
-                    <path d="M6 9V2h12v7"></path>
-                    <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"></path>
-                    <rect x="6" y="14" width="12" height="8"></rect>
-                </svg>
-                <span>Cetak Langsung</span>
-            </button>
+            @if($isLunas)
+                <a href="{{ $pdfStreamUrl }}" target="_blank"
+                   class="px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                    <span>Buka PDF (DomPDF)</span>
+                </a>
+                <a href="{{ $pdfDownloadUrl }}"
+                   class="px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                    <span>Unduh PDF</span>
+                </a>
+                <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                        <path d="M6 9V2h12v7"></path>
+                        <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"></path>
+                        <rect x="6" y="14" width="12" height="8"></rect>
+                    </svg>
+                    <span>Cetak Langsung</span>
+                </button>
+            @else
+                <span class="px-3 py-2 rounded-xl bg-[#FEF3C7] border border-[#FCD34D] text-[#92400E] text-xs font-bold">
+                    Pratinjau Tagihan (Cetak aktif setelah lunas)
+                </span>
+                <a href="{{ route('admin.pembayaran', ['tagihan_id' => $tagihan->id]) }}"
+                   class="px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors">
+                    <span>Catat Pembayaran</span>
+                </a>
+            @endif
         </div>
     </div>
+
+    @if(session('error'))
+        <div class="max-w-[920px] mx-auto px-4 mb-3 no-print ui-sans">
+            <div class="p-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA] text-xs font-semibold text-[#B91C1C]">
+                {{ session('error') }}
+            </div>
+        </div>
+    @endif
 
     @php
         $volume = (float) ($tagihan->volume_pemakaian ?? 0);
@@ -162,7 +189,12 @@
     @endphp
 
     {{-- ==================== LEMBAR NOTA RESMI MITRA (PT. ARISTA JAYA - GRAND SULAWESI PAREPARE) ==================== --}}
-    <main class="max-w-[920px] mx-auto px-4">
+    @if(! $isLunas)
+        <div class="print-blocked-notice p-6 text-center ui-sans font-bold text-sm">
+            Tagihan belum dilunasi. Cetak nota hanya diizinkan setelah pembayaran lunas.
+        </div>
+    @endif
+    <main class="max-w-[920px] mx-auto px-4 {{ $isLunas ? '' : 'print-blocked-sheet' }}">
         <div class="nota-sheet bg-white border border-[#94A3B8] shadow-md px-6 py-5 sm:px-8 sm:py-6">
 
             {{-- 1. KOP NOTA MITRA (PERSIS FORMAT RESMI PT. ARISTA JAYA) --}}
