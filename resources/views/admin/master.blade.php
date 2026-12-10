@@ -192,8 +192,8 @@
     {{-- ==================== KONTEN TAB 1: UNIT & PELANGGAN ==================== --}}
     @if($activeTab === 'unit')
     <div class="bg-white rounded-xl border border-[#CBD5E1] shadow-sm overflow-hidden">
-        <div class="p-5 border-b border-[#F1F5F9] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <form method="GET" action="{{ route('admin.master') }}" class="flex flex-wrap items-center gap-3">
+        <div class="p-5 border-b border-[#F1F5F9] flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+            <form method="GET" action="{{ route('admin.master') }}" class="flex flex-wrap items-center gap-3 min-w-0">
                 <input type="hidden" name="tab" value="unit">
 
                 <select name="blok" class="pl-3.5 pr-10 py-2 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB] shadow-xs">
@@ -209,18 +209,18 @@
                     <option value="Kosong" {{ request('status') == 'Kosong' ? 'selected' : '' }}>Kosong</option>
                 </select>
 
-                <button type="submit" class="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs transition-colors cursor-pointer">
+                <button type="submit" class="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0">
                     Cari
                 </button>
             </form>
 
-            <div class="flex items-center gap-2.5">
-                <button @click="addUnitModal = true" class="px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-2 cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0 self-start xl:self-auto">
+                <button @click="addUnitModal = true" class="px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
                     <span>Tambah Unit Baru</span>
                 </button>
-                <button type="button" @click="importModal = true" class="px-4 py-2.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-white text-[#0F172A] text-xs font-bold transition-colors flex items-center gap-2 cursor-pointer shadow-2xs">
-                    <svg class="w-4 h-4 text-[#64748B]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+                <button type="button" @click="importModal = true" class="px-4 py-2.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-white text-[#0F172A] text-xs font-bold transition-colors flex items-center gap-2 cursor-pointer shadow-2xs whitespace-nowrap shrink-0">
+                    <svg class="w-4 h-4 text-[#64748B] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
                     <span>Import Excel / CSV</span>
                 </button>
             </div>
@@ -304,7 +304,7 @@
                         Tarif air dihitung secara bertingkat berdasarkan volume pemakaian bulanan. Tier 1 disubsidi untuk kebutuhan esensial rumah tangga, sementara volume konsumsi tinggi dikenakan tarif lebih tinggi guna mendorong konservasi air bersih.
                     </p>
                 </div>
-                <button @click="addTarifModal = true" class="px-4 py-2.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-2 shrink-0 cursor-pointer">
+                <button @click="addTarifModal = true" class="px-4 py-2.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-2 shrink-0 whitespace-nowrap self-start sm:self-auto cursor-pointer">
                     <svg class="w-4 h-4 text-[#60A5FA]" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
                     <span>Tambah Skema Tarif</span>
                 </button>
@@ -380,7 +380,7 @@
                 <h3 class="text-sm font-bold text-[#0F172A]">Daftar Petugas Lapangan</h3>
                 <p class="text-xs text-[#64748B] mt-0.5">Kelola akun kredensial, username, kata sandi, dan zona penugasan blok petugas</p>
             </div>
-            <button type="button" @click="openAddPetugas()" class="px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-2 shrink-0 cursor-pointer">
+            <button type="button" @click="openAddPetugas()" class="px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-2 shrink-0 whitespace-nowrap self-start sm:self-auto cursor-pointer">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
                 <span>Tambah Petugas</span>
             </button>
@@ -485,7 +485,7 @@
                 <h3 class="text-sm font-bold text-[#0F172A]">Daftar Blok Hunian</h3>
                 <p class="text-xs text-[#64748B] mt-0.5">Kelola zonasi kawasan hunian dan pemantauan distribusi pencatatan meter</p>
             </div>
-            <button type="button" @click="addBlokModal = true" class="px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-2 shrink-0 cursor-pointer">
+            <button type="button" @click="addBlokModal = true" class="px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-xs transition-all flex items-center gap-2 shrink-0 whitespace-nowrap self-start sm:self-auto cursor-pointer">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
                 <span>Tambah Blok</span>
             </button>

@@ -36,6 +36,12 @@
             text-align: center;
             padding-bottom: 4px;
         }
+        .kop-logo-img {
+            width: 68px;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+        }
         .kop-title-cell {
             text-align: center;
             vertical-align: middle;
@@ -140,6 +146,12 @@
         }
     </style>
 </head>
+@php
+    $ajKopPath = public_path('images/logo-arista-kop.jpg');
+    $ajKopSrc = is_file($ajKopPath)
+        ? 'data:image/jpeg;base64,'.base64_encode((string) file_get_contents($ajKopPath))
+        : asset('images/logo-arista-kop.jpg');
+@endphp
 <body>
     <div class="unit-badge">{{ $surat['nomor_rumah'] }}</div>
 
@@ -147,7 +159,9 @@
         <tr>
             <td class="kop-logo-cell">
                 @if(! empty($logoDataUri))
-                    <img src="{{ $logoDataUri }}" alt="Logo PT. Arista Jaya" style="width: 68px; height: auto;">
+                    <img src="{{ $logoDataUri }}" alt="Logo PT. Arista Jaya" class="kop-logo-img">
+                @else
+                    <img src="{{ $ajKopSrc }}" alt="Logo PT. Arista Jaya" class="kop-logo-img">
                 @endif
             </td>
             <td class="kop-title-cell">

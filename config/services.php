@@ -63,6 +63,32 @@ return [
         'center_lat' => (float) env('GEOFENCE_CENTER_LAT', -4.007468),
         'center_lng' => (float) env('GEOFENCE_CENTER_LNG', 119.661131),
         'radius_meters' => (float) env('GEOFENCE_RADIUS_METERS', 700.0),
+        'locations' => [
+            [
+                'name' => 'Perumahan Grand Sulawesi Parepare',
+                'lat' => (float) env('GEOFENCE_CENTER_LAT', -4.007468),
+                'lng' => (float) env('GEOFENCE_CENTER_LNG', 119.661131),
+                'radius_meters' => (float) env('GEOFENCE_RADIUS_METERS', 700.0),
+            ],
+            [
+                'name' => 'Kos Tini',
+                'lat' => -4.030917,
+                'lng' => 119.627453,
+                'radius_meters' => (float) env('GEOFENCE_RADIUS_METERS', 700.0),
+            ],
+            [
+                'name' => 'ITH Kampus 2',
+                'lat' => -4.0275475,
+                'lng' => 119.629935,
+                'radius_meters' => (float) env('GEOFENCE_RADIUS_METERS', 700.0),
+            ],
+            [
+                'name' => 'Putri Home Stay',
+                'lat' => -4.0287875,
+                'lng' => 119.6274844,
+                'radius_meters' => (float) env('GEOFENCE_RADIUS_METERS', 700.0),
+            ],
+        ],
     ],
 
     'meter_photo' => [

@@ -503,15 +503,7 @@ class DashboardController extends Controller
                 ->with('error', "Unit {$unit->nomor_rumah} ({$unit->nama_pemilik}) sudah tercatat pada bulan ini.");
         }
 
-        // 2. Auto-learn koordinat: jika unit belum punya koordinat, simpan GPS petugas saat ini sebagai titik awal
-        if (($unit->latitude === null || $unit->longitude === null) && $latPetugas !== null && $lngPetugas !== null) {
-            $unit->latitude = $latPetugas;
-            $unit->longitude = $lngPetugas;
-            if (! $unit->radius_toleransi) {
-                $unit->radius_toleransi = 50;
-            }
-            $unit->save();
-        }
+        // 2. Unit tanpa koordinat dibiarkan tetap fleksibel mengikuti daftar lokasi kawasan resmi (tidak dikunci ke 1 titik)
 
         // 3. Angka meter bulan lalu
         $lastMonth = $now->copy()->subMonth();

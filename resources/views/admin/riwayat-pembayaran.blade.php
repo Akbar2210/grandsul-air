@@ -69,17 +69,17 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs table-fixed min-w-[760px]">
+            <table class="w-full text-left text-xs table-fixed min-w-[860px]">
                 <thead>
                     <tr class="bg-[#F8FAFC] border-b border-[#CBD5E1] text-[#0F172A] font-bold uppercase tracking-wider text-[11px]">
                         <th class="py-3 px-4 w-[14%] whitespace-nowrap">ID Pembayaran</th>
-                        <th class="py-3 px-3 w-[12%] whitespace-nowrap">Tanggal</th>
-                        <th class="py-3 px-3 w-[9%] whitespace-nowrap">Unit</th>
-                        <th class="py-3 px-3 w-[21%] whitespace-nowrap">Warga</th>
-                        <th class="py-3 px-3 w-[13%] whitespace-nowrap">Nominal</th>
+                        <th class="py-3 px-3 w-[11%] whitespace-nowrap">Tanggal</th>
+                        <th class="py-3 px-3 w-[8%] whitespace-nowrap">Unit</th>
+                        <th class="py-3 px-3 w-[20%] whitespace-nowrap">Warga</th>
+                        <th class="py-3 px-3 w-[12%] whitespace-nowrap">Nominal</th>
                         <th class="py-3 px-3 w-[10%] whitespace-nowrap">Metode</th>
                         <th class="py-3 px-3 w-[9%] text-center whitespace-nowrap">Status</th>
-                        <th class="py-3 px-4 w-[12%] text-right whitespace-nowrap">Aksi</th>
+                        <th class="py-3 px-4 w-[16%] text-center whitespace-nowrap">Nota Fisik</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[#F1F5F9]">
@@ -114,7 +114,7 @@
                                 <span class="text-[#0F172A] font-medium">{{ $p->metode_bayar }}</span>
                             </span>
                         </td>
-                        <td class="py-3 px-3 text-center whitespace-nowrap">
+                        <td class="py-3 px-4 text-center whitespace-nowrap">
                             @if($isLunas)
                             <span class="inline-flex items-center justify-center px-3 py-1 rounded-md bg-[#16A34A] text-white font-bold text-[11px] shadow-xs">
                                 <span>Lunas</span>
@@ -125,19 +125,18 @@
                             </span>
                             @endif
                         </td>
-                        <td class="py-3 px-4 text-right whitespace-nowrap">
-                            <div class="inline-flex items-center gap-1.5">
+                        <td class="py-3 px-4 text-center whitespace-nowrap">
+                            <div class="inline-flex items-center justify-center gap-1.5">
                                 <a href="{{ route('admin.nota.cetak', ['id' => $p->id, 'format' => 'pdf']) }}"
                                    target="_blank"
                                    title="Cetak Nota PDF (DomPDF)"
-                                   class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-[10px] font-bold transition-colors">
-                                    PDF
+                                   class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-normal text-[11px] transition-colors">
+                                    <span>PDF</span>
                                 </a>
                                 <a href="{{ route('admin.nota.cetak', $p->id) }}"
                                    target="_blank"
-                                   title="Pratinjau Nota"
-                                   class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] text-[10px] font-bold transition-colors">
-                                    Nota
+                                   class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] font-normal text-[11px] transition-colors">
+                                    <span>Cetak Nota</span>
                                 </a>
                             </div>
                         </td>

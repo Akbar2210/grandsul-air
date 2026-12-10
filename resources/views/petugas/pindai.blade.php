@@ -309,27 +309,6 @@
                             Perbarui GPS HP
                         </button>
                     </div>
-
-                    {{-- Tombol Simulasi GPS --}}
-                    <div class="grid grid-cols-2 gap-2 pt-2 border-t border-black/10 text-[10px]">
-                        <button
-                            type="button"
-                            @click="useSimulatedOutOfRadiusGps()"
-                            title="Simulasi lokasi berada di luar radius rumah (180 m)"
-                            class="w-full py-1.5 px-2 bg-[#DC2626] hover:bg-[#B91C1C] text-white rounded-lg font-semibold transition-colors cursor-pointer text-center"
-                        >
-                            Simulasi Luar Radius (180m)
-                        </button>
-
-                        <button
-                            type="button"
-                            @click="useSimulatedUnitGps()"
-                            title="Simulasi lokasi di depan rumah unit terpilih"
-                            class="w-full py-1.5 px-2 bg-[#16A34A] hover:bg-[#15803D] text-white rounded-lg font-semibold transition-colors cursor-pointer text-center"
-                        >
-                            Simulasi Tepat di Unit
-                        </button>
-                    </div>
                 </div>
             </div>
 
@@ -636,12 +615,7 @@
 
             init() {
                 this.applyFilter();
-                if (this.isUnitAlreadyRecorded) {
-                    this.isGpsChecking = false;
-                    this.useSimulatedUnitGps();
-                } else {
-                    this.checkGpsLocation();
-                }
+                this.checkGpsLocation();
                 this.hitungPemakaian();
                 this.$nextTick(() => {
                     document.getElementById('gps_rejection_alert')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -680,20 +654,27 @@
                     },
                     (err) => {
                         this.isGpsChecking = false;
-                        // Fallback simulasi jika izin GPS ditolak di browser laptop/desktop
                         console.warn('Geolocation error:', err);
-                        this.useSimulatedUnitGps();
+                        this.latitude = '';
+                        this.longitude = '';
+                        this.isGpsValid = false;
+                        this.gpsUnverified = false;
+                        this.gpsTitle = 'GPS Tidak Aktif / Izin Ditolak';
+                        this.gpsStatusMessage = 'Aktifkan GPS dan izinkan akses lokasi pada perangkat/browser Anda, lalu tekan Perbarui GPS HP.';
+                        this.stopLiveCamera();
                     },
                     { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
                 );
             },
 
             evaluateLocation(lat, lng) {
-                if (lat === null || lng === null) {
+                const parsedLat = Number(lat);
+                const parsedLng = Number(lng);
+                if (lat === null || lng === null || lat === '' || lng === '' || Number.isNaN(parsedLat) || Number.isNaN(parsedLng)) {
                     this.isGpsValid = false;
                     this.gpsUnverified = false;
                     this.gpsTitle = 'GPS Tidak Aktif';
-                    this.gpsStatusMessage = 'Aktifkan GPS pada perangkat Anda untuk memvalidasi lokasi.';
+                    this.gpsStatusMessage = 'Aktifkan GPS pada perangkat Anda lalu tekan Perbarui GPS HP untuk memvalidasi lokasi.';
                     this.stopLiveCamera();
                     return;
                 }
@@ -705,9 +686,9 @@
                 }
 
                 if (u.has_coords && u.latitude !== null && u.longitude !== null) {
-                    const dist = this.calculateHaversineMeters(lat, lng, u.latitude, u.longitude);
+                    const dist = this.calculateHaversineMeters(parsedLat, parsedLng, Number(u.latitude), Number(u.longitude));
                     this.gpsDistanceMeters = dist;
-                    const maxRadius = u.radius_toleransi || 50;
+                    const maxRadius = Number(u.radius_toleransi || 50);
 
                     if (dist <= maxRadius) {
                         this.isGpsValid = true;
@@ -722,76 +703,46 @@
                         this.gpsStatusMessage = `Jarak Anda ${dist} m dari unit (melebihi batas ${maxRadius} m). Pencatatan akan ditolak saat disimpan.`;
                     }
                 } else {
-                    // Unit belum memiliki koordinat acuan -> cek terhadap pusat kawasan Grand Sulawesi
-                    const distArea = this.calculateHaversineMeters(
-                        lat,
-                        lng,
-                        Number(geofenceConfig.center_lat),
-                        Number(geofenceConfig.center_lng)
-                    );
-                    const areaRadius = Number(geofenceConfig.radius_meters || 700);
-                    this.gpsDistanceMeters = distArea;
+                    const areas = Array.isArray(geofenceConfig.locations) && geofenceConfig.locations.length > 0
+                        ? geofenceConfig.locations
+                        : [{
+                            name: 'Perumahan Grand Sulawesi Parepare',
+                            lat: Number(geofenceConfig.center_lat),
+                            lng: Number(geofenceConfig.center_lng),
+                            radius_meters: Number(geofenceConfig.radius_meters || 700),
+                        }];
 
-                    if (distArea <= areaRadius) {
+                    let nearestMatch = null;
+                    let nearestAny = null;
+
+                    for (const area of areas) {
+                        const areaRadius = Number(area.radius_meters || geofenceConfig.radius_meters || 700);
+                        const distArea = this.calculateHaversineMeters(parsedLat, parsedLng, Number(area.lat), Number(area.lng));
+
+                        if (!nearestAny || distArea < nearestAny.dist) {
+                            nearestAny = { name: area.name || 'Area Terdaftar', radius: areaRadius, dist: distArea };
+                        }
+                        if (distArea <= areaRadius && (!nearestMatch || distArea < nearestMatch.dist)) {
+                            nearestMatch = { name: area.name || 'Area Terdaftar', radius: areaRadius, dist: distArea };
+                        }
+                    }
+
+                    if (nearestMatch) {
+                        this.gpsDistanceMeters = nearestMatch.dist;
                         this.isGpsValid = true;
-                        this.gpsUnverified = true;
+                        this.gpsUnverified = false;
                         this.gpsRejectionWarning = '';
-                        this.gpsTitle = 'Unit Belum Ada Koordinat (GPS Unverified)';
-                        this.gpsStatusMessage = 'Pencatatan diizinkan di area Grand Sulawesi. Titik GPS saat ini otomatis disimpan sebagai titik acuan awal.';
+                        this.gpsTitle = 'Lokasi Sesuai';
+                        this.gpsStatusMessage = `Anda berada ${nearestMatch.dist} m dari titik ${nearestMatch.name} (radius toleransi ${nearestMatch.radius} m).`;
                     } else {
+                        const nearest = nearestAny || { name: 'Grand Sulawesi', radius: 700, dist: 0 };
+                        this.gpsDistanceMeters = nearest.dist;
                         this.isGpsValid = false;
                         this.gpsUnverified = false;
                         this.gpsTitle = 'Lokasi Ditolak (Di Luar Radius Kawasan)';
-                        this.gpsStatusMessage = `Jarak Anda ${distArea} m dari pusat Grand Sulawesi (melebihi batas ${areaRadius} m). Pencatatan akan ditolak saat disimpan.`;
+                        this.gpsStatusMessage = `Jarak Anda ${nearest.dist} m dari titik terdekat (${nearest.name}, batas ${nearest.radius} m). Pencatatan akan ditolak saat disimpan.`;
                     }
                 }
-            },
-
-            useSimulatedUnitGps() {
-                const u = this.selectedUnit;
-                this.gpsRejectionWarning = '';
-                if (u && u.has_coords && u.latitude !== null && u.longitude !== null) {
-                    this.latitude = u.latitude;
-                    this.longitude = u.longitude;
-                    this.gpsDistanceMeters = 0;
-                    this.isGpsValid = true;
-                    this.gpsUnverified = false;
-                    this.gpsTitle = 'Mode Simulasi Lokasi Unit';
-                    this.gpsStatusMessage = `Posisi diset tepat di depan ${u.nomor_rumah} (0 m dari koordinat unit).`;
-                } else {
-                    this.latitude = geofenceConfig.center_lat;
-                    this.longitude = geofenceConfig.center_lng;
-                    this.gpsDistanceMeters = 0;
-                    this.isGpsValid = true;
-                    this.gpsUnverified = true;
-                    this.gpsTitle = 'Mode Simulasi Area Grand Sulawesi';
-                    this.gpsStatusMessage = 'Posisi diset langsung di koordinat Grand Sulawesi. Pencatatan diizinkan.';
-                }
-            },
-
-            useSimulatedOutOfRadiusGps() {
-                const u = this.selectedUnit;
-                const hasUnitCoords = Boolean(u && u.has_coords && u.latitude !== null && u.longitude !== null);
-                const baseLat = hasUnitCoords ? Number(u.latitude) : Number(geofenceConfig.center_lat);
-                const baseLng = hasUnitCoords ? Number(u.longitude) : Number(geofenceConfig.center_lng);
-                const maxRadius = hasUnitCoords
-                    ? (u.radius_toleransi || 50)
-                    : Number(geofenceConfig.radius_meters || 700);
-
-                // Jika unit berkoordinat: geser ~180 m (> 50 m). Jika belum berkoordinat: geser ~900 m (> 700 m kawasan Grand Sulawesi).
-                const latOffset = hasUnitCoords ? 0.001619 : 0.008100;
-                const farLat = Number((baseLat + latOffset).toFixed(8));
-                const farLng = baseLng;
-                const dist = this.calculateHaversineMeters(farLat, farLng, baseLat, baseLng);
-
-                this.latitude = farLat;
-                this.longitude = farLng;
-                this.gpsDistanceMeters = dist;
-                this.isGpsValid = false;
-                this.gpsUnverified = false;
-                this.gpsRejectionWarning = '';
-                this.gpsTitle = 'Mode Simulasi Luar Radius';
-                this.gpsStatusMessage = `Jarak Anda ${dist} m dari ${hasUnitCoords ? 'unit' : 'pusat Grand Sulawesi'} (melebihi batas ${maxRadius} m). Pencatatan akan ditolak saat disimpan.`;
             },
 
             applyFilter() {
@@ -830,7 +781,11 @@
                 this.alreadyRecordedWarning = '';
                 this.gpsRejectionWarning = '';
                 this.stopLiveCamera();
-                this.evaluateLocation(this.latitude, this.longitude);
+                if (this.latitude === '' || this.longitude === '') {
+                    this.checkGpsLocation();
+                } else {
+                    this.evaluateLocation(this.latitude, this.longitude);
+                }
                 this.hitungPemakaian();
             },
 

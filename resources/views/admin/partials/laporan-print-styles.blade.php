@@ -21,7 +21,7 @@
 }
 .report-sheet .kop-logo-img {
     width: 58px;
-    height: 56px;
+    height: auto;
     display: block;
 }
 .report-sheet .kop-text-cell {

@@ -421,7 +421,7 @@
                 <h2 class="text-sm font-bold text-[#0F172A]">Data Pembacaan & Tagihan Terbaru</h2>
             </div>
             <div class="flex items-center gap-2">
-                <a href="{{ route('admin.tagihan') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-normal transition-colors shadow-xs">
+                <a href="{{ route('admin.tagihan') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-normal transition-colors shadow-xs shrink-0 whitespace-nowrap">
                     <span>Lihat Semua</span>
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
                 </a>
@@ -447,12 +447,7 @@
                         <td class="py-3.5 px-6 text-center text-[#475569] font-mono text-xs font-semibold tabular-nums whitespace-nowrap">{{ $index + 1 }}</td>
                         <td class="py-3.5 px-4 text-center font-semibold text-[#0F172A] font-mono text-xs tabular-nums whitespace-nowrap">#{{ $t->unit->nomor_rumah ?? '—' }}</td>
                         <td class="py-3.5 px-4 text-center whitespace-nowrap">
-                            <div class="inline-flex items-center justify-center gap-2.5">
-                                <div class="w-7 h-7 rounded-full bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] font-bold text-xs flex items-center justify-center shrink-0">
-                                    {{ strtoupper(substr($t->unit->nama_pemilik ?? 'W', 0, 2)) }}
-                                </div>
-                                <span class="font-semibold text-xs text-[#0F172A]">{{ $t->unit->nama_pemilik ?? 'Warga' }}</span>
-                            </div>
+                            <span class="font-semibold text-xs text-[#0F172A]">{{ $t->unit->nama_pemilik ?? 'Warga' }}</span>
                         </td>
                         <td class="py-3.5 px-4 text-center text-xs text-[#334155] font-mono font-medium tabular-nums whitespace-nowrap">MTR-{{ str_pad($t->unit->id ?? 1, 4, '0', STR_PAD_LEFT) }}-{{ $t->unit->blok?->nama_blok ? substr($t->unit->blok->nama_blok, -1) : 'A' }}</td>
                         <td class="py-3.5 px-4 text-center text-xs text-[#334155] font-mono font-medium tabular-nums whitespace-nowrap">{{ $t->created_at ? $t->created_at->format('d/m/Y H:i') : '-' }}</td>

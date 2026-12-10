@@ -31,16 +31,85 @@ class OcrMeterService
     private const MIN_OCR_CONFIDENCE = 70.0;
 
     /**
-     * Mengambil konfigurasi domain lokasi (Geofence) area Perumahan Grand Sulawesi.
+     * Daftar lokasi default kawasan/demo resmi yang diizinkan saat unit belum memiliki koordinat spesifik.
      *
-     * @return array{center_lat: float, center_lng: float, radius_meters: float}
+     * @var array<int, array{name: string, lat: float, lng: float, radius_meters: float}>
+     */
+    private const DEFAULT_GEOFENCE_LOCATIONS = [
+        [
+            'name' => 'Perumahan Grand Sulawesi Parepare',
+            'lat' => self::DEFAULT_LATITUDE,
+            'lng' => self::DEFAULT_LONGITUDE,
+            'radius_meters' => self::MAX_GPS_RADIUS_METERS,
+        ],
+        [
+            'name' => 'Kos Tini',
+            'lat' => -4.030917,
+            'lng' => 119.627453,
+            'radius_meters' => self::MAX_GPS_RADIUS_METERS,
+        ],
+        [
+            'name' => 'ITH Kampus 2',
+            'lat' => -4.0275475,
+            'lng' => 119.629935,
+            'radius_meters' => self::MAX_GPS_RADIUS_METERS,
+        ],
+        [
+            'name' => 'Putri Home Stay',
+            'lat' => -4.0287875,
+            'lng' => 119.6274844,
+            'radius_meters' => self::MAX_GPS_RADIUS_METERS,
+        ],
+    ];
+
+    /**
+     * Mengambil konfigurasi domain lokasi (Geofence) area Perumahan Grand Sulawesi & titik resmi terdaftar.
+     *
+     * @return array{
+     *     center_lat: float,
+     *     center_lng: float,
+     *     radius_meters: float,
+     *     locations: array<int, array{name: string, lat: float, lng: float, radius_meters: float}>
+     * }
      */
     public function getGeofenceConfig(): array
     {
+        $centerLat = (float) config('services.geofence.center_lat', self::DEFAULT_LATITUDE);
+        $centerLng = (float) config('services.geofence.center_lng', self::DEFAULT_LONGITUDE);
+        $defaultRadius = (float) config('services.geofence.radius_meters', self::MAX_GPS_RADIUS_METERS);
+        $configuredLocations = config('services.geofence.locations');
+
+        $rawLocations = is_array($configuredLocations) && $configuredLocations !== []
+            ? $configuredLocations
+            : self::DEFAULT_GEOFENCE_LOCATIONS;
+
+        $locations = [];
+        foreach ($rawLocations as $loc) {
+            if (! is_array($loc) || ! isset($loc['lat'], $loc['lng'])) {
+                continue;
+            }
+            $locations[] = [
+                'name' => (string) ($loc['name'] ?? 'Lokasi Terdaftar'),
+                'lat' => (float) $loc['lat'],
+                'lng' => (float) $loc['lng'],
+                'radius_meters' => (float) (($loc['radius_meters'] ?? 0) > 0 ? $loc['radius_meters'] : $defaultRadius),
+            ];
+        }
+
+        if ($locations === []) {
+            $locations[] = [
+                'name' => 'Perumahan Grand Sulawesi Parepare',
+                'lat' => $centerLat,
+                'lng' => $centerLng,
+                'radius_meters' => $defaultRadius,
+            ];
+        }
+
         return [
-            'center_lat' => (float) config('services.geofence.center_lat', self::DEFAULT_LATITUDE),
-            'center_lng' => (float) config('services.geofence.center_lng', self::DEFAULT_LONGITUDE),
-            'radius_meters' => (float) config('services.geofence.radius_meters', self::MAX_GPS_RADIUS_METERS),
+            'center_lat' => $centerLat,
+            'center_lng' => $centerLng,
+            'radius_meters' => $defaultRadius,
+            'locations' => $locations,
         ];
     }
 
@@ -690,38 +759,63 @@ class OcrMeterService
             ];
         }
 
-        // Jika unit belum memiliki koordinat tersimpan: tetap izinkan dengan penanda gps_unverified
+        // Unit tanpa koordinat acuan spesifik: valid jika berada di dalam salah satu lokasi resmi terdaftar
         $geofence = $this->getGeofenceConfig();
-        $targetLat = $geofence['center_lat'];
-        $targetLng = $geofence['center_lng'];
+        $nearestMatch = null;
+        $nearestAny = null;
 
-        $dLat = deg2rad($latPetugas - $targetLat);
-        $dLng = deg2rad($lngPetugas - $targetLng);
+        foreach ($geofence['locations'] as $loc) {
+            $targetLat = (float) $loc['lat'];
+            $targetLng = (float) $loc['lng'];
+            $locRadius = (float) ($loc['radius_meters'] > 0 ? $loc['radius_meters'] : self::MAX_GPS_RADIUS_METERS);
 
-        $a = sin($dLat / 2) * sin($dLat / 2)
-            + cos(deg2rad($targetLat)) * cos(deg2rad($latPetugas))
-            * sin($dLng / 2) * sin($dLng / 2);
+            $dLat = deg2rad($latPetugas - $targetLat);
+            $dLng = deg2rad($lngPetugas - $targetLng);
 
-        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
-        $distance = round($earthRadius * $c, 2);
-        $areaRadius = (float) ($geofence['radius_meters'] > 0 ? $geofence['radius_meters'] : self::MAX_GPS_RADIUS_METERS);
+            $a = sin($dLat / 2) * sin($dLat / 2)
+                + cos(deg2rad($targetLat)) * cos(deg2rad($latPetugas))
+                * sin($dLng / 2) * sin($dLng / 2);
 
-        if ($distance > $areaRadius) {
+            $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+            $distance = round($earthRadius * $c, 2);
+
+            if ($nearestAny === null || $distance < $nearestAny['distance']) {
+                $nearestAny = [
+                    'name' => $loc['name'],
+                    'radius' => $locRadius,
+                    'distance' => $distance,
+                ];
+            }
+
+            if ($distance <= $locRadius && ($nearestMatch === null || $distance < $nearestMatch['distance'])) {
+                $nearestMatch = [
+                    'name' => $loc['name'],
+                    'radius' => $locRadius,
+                    'distance' => $distance,
+                ];
+            }
+        }
+
+        if ($nearestMatch !== null) {
             return [
-                'is_valid' => false,
+                'is_valid' => true,
                 'is_unit_locked' => false,
                 'gps_unverified' => false,
-                'distance_meters' => $distance,
-                'message' => "Lokasi tidak sesuai / di luar radius kawasan Grand Sulawesi: Anda berjarak {$distance} m dari pusat kawasan (radius toleransi maksimal {$areaRadius} m).",
+                'distance_meters' => $nearestMatch['distance'],
+                'message' => "Lokasi GPS sesuai ({$nearestMatch['distance']} m dari {$nearestMatch['name']}, batas toleransi {$nearestMatch['radius']} m).",
             ];
         }
 
+        $fallbackDistance = $nearestAny['distance'] ?? 0.0;
+        $fallbackName = $nearestAny['name'] ?? 'Perumahan Grand Sulawesi Parepare';
+        $fallbackRadius = $nearestAny['radius'] ?? self::MAX_GPS_RADIUS_METERS;
+
         return [
-            'is_valid' => true,
+            'is_valid' => false,
             'is_unit_locked' => false,
-            'gps_unverified' => true,
-            'distance_meters' => $distance,
-            'message' => 'Unit belum memiliki koordinat tersimpan. Pencatatan diizinkan di area kawasan dengan status GPS Unverified.',
+            'gps_unverified' => false,
+            'distance_meters' => $fallbackDistance,
+            'message' => "Lokasi tidak sesuai / di luar radius kawasan Grand Sulawesi: Anda berjarak {$fallbackDistance} m dari titik terdekat ({$fallbackName}, radius toleransi maksimal {$fallbackRadius} m).",
         ];
     }
 
