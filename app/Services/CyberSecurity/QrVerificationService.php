@@ -115,7 +115,7 @@ class QrVerificationService
 
         $nomorRumah = $tagihan->unit->nomor_rumah ?? '—';
         $namaPemilik = $this->maskOwnerName((string) ($tagihan->unit->nama_pemilik ?? 'Warga'));
-        $statusBayarLabel = $tagihan->status_bayar === 'lunas' ? 'LUNAS' : ($tagihan->status_bayar === 'sebagian' ? 'DIBAYAR SEBAGIAN' : 'TAGIHAN RESMI (BELUM DIBAYAR)');
+        $statusBayarLabel = $tagihan->status_bayar === 'lunas' ? 'LUNAS' : ($tagihan->status_bayar === 'sebagian' ? 'DIBAYAR SEBAGIAN' : 'BELUM DIBAYAR');
 
         return [
             'is_authentic' => true,
@@ -132,6 +132,7 @@ class QrVerificationService
                 'periode' => (string) $tagihan->priode,
                 'volume_m3' => (int) $tagihan->volume_pemakaian,
                 'total_bayar' => (float) $tagihan->total_tagihan,
+                'status_bayar' => (string) $tagihan->status_bayar,
                 'algoritma' => 'RSA-2048 + SHA-256',
                 'fingerprint_sha256' => substr($recalculatedHashA, 0, 8).'...'.substr($recalculatedHashA, -6),
             ],

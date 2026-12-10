@@ -254,22 +254,48 @@ class GrandSulawesiRealDataSeederTest extends TestCase
 
         $pembayaran = Pembayaran::where('tagihan_id', $tagihan->id)->firstOrFail();
 
-        // 2. Halaman cetak nota menempatkan QR Code tepat pada bagian TTD
+        // 2. Halaman cetak nota menempatkan logo PT. Arista Jaya, QR Code tepat pada bagian TTD, dan tanpa kotak status bayar
         $notaResponse = $this->actingAs($admin)->get(route('admin.nota.cetak', $pembayaran->id));
         $notaResponse->assertOk();
+        $notaResponse->assertSee('images/logo-arista-jaya.png');
         $notaResponse->assertSee('TTD DIGITAL RSA-2048');
         $notaResponse->assertSee('Ttd.');
+        $notaResponse->assertDontSee('BELUM DIBAYAR');
+
+        // 2b. Endpoint DomPDF cetak nota langsung menghasilkan PDF valid (%PDF-)
+        $pdfStream = $this->actingAs($admin)->get(route('admin.nota.cetak', ['id' => $pembayaran->id, 'format' => 'pdf']));
+        $pdfStream->assertOk();
+        $pdfStream->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', (string) $pdfStream->getContent());
+
+        $pdfDownload = $this->actingAs($admin)->get(route('admin.tagihan.nota', ['id' => $tagihan->id, 'format' => 'pdf', 'download' => 1]));
+        $pdfDownload->assertOk();
+        $pdfDownload->assertHeader('content-type', 'application/pdf');
+        $this->assertStringContainsString('attachment;', (string) $pdfDownload->headers->get('content-disposition'));
+        $this->assertStringStartsWith('%PDF-', (string) $pdfDownload->getContent());
 
         // Ekstrak URL verifikasi QR dari halaman nota
         preg_match('/href="([^"]*verifikasi-nota[^"]*)"/', $notaResponse->getContent(), $matches);
         $this->assertNotEmpty($matches[1] ?? null, 'URL verifikasi QR tidak ditemukan pada halaman nota.');
         $verifyUrl = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
 
-        // 3. Scan QR valid -> harus menampilkan gambar TTD pengelola
+        // 3. Scan QR valid (LUNAS) -> tampil hijau cerah + TTD penuh
         $validScan = $this->get($verifyUrl);
         $validScan->assertOk();
         $validScan->assertSee('Tanda Tangan Digital Terenkripsi');
+        $validScan->assertSee('RSA-2048 SAH');
         $validScan->assertSee('images/ttd-pengelola.png');
+        $validScan->assertDontSee('opacity-40 grayscale');
+
+        // 3b. Scan QR valid tapi BELUM LUNAS -> tampil abu-abu / transparan
+        $tagihan->refresh();
+        $tagihan->status_bayar = 'belum_lunas';
+        $tagihan->save();
+        $unpaidScan = $this->get($verifyUrl);
+        $unpaidScan->assertOk();
+        $unpaidScan->assertSee('BELUM LUNAS');
+        $unpaidScan->assertSee('opacity-40 grayscale');
+        $unpaidScan->assertSee('bg-[#E2E8F0]/75');
 
         // 4. Scan QR palsu / dimodifikasi -> TIDAK boleh menampilkan gambar TTD
         $tamperedUrl = preg_replace('/hash=[a-f0-9]{64}/i', 'hash='.str_repeat('0', 64), $verifyUrl);

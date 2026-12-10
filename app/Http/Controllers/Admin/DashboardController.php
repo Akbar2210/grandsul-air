@@ -605,10 +605,14 @@ class DashboardController extends Controller
     }
 
     /**
-     * Cetak Nota Fisik Rekening Air Sumur Bor langsung dari Daftar Tagihan (Sebelum / Sesudah Dibayar)
+     * Cetak Nota Fisik Rekening Air Sumur Bor langsung dari Daftar Tagihan (HTML Preview atau DomPDF)
      */
-    public function cetakNotaTagihan(int $id, RsaSignatureService $rsaSignatureService, BatchTagihanService $batchTagihanService)
-    {
+    public function cetakNotaTagihan(
+        int $id,
+        Request $request,
+        RsaSignatureService $rsaSignatureService,
+        BatchTagihanService $batchTagihanService
+    ) {
         $tagihan = Tagihan::with(['unit.blok', 'bacaanMeter', 'pembayarans'])->findOrFail($id);
         $pembayaran = $tagihan->pembayarans?->sortByDesc('id')->first();
         $notaData = $this->prepareNotaViewData($tagihan, $rsaSignatureService, $batchTagihanService);
@@ -616,9 +620,13 @@ class DashboardController extends Controller
         AuditLog::create([
             'user_id' => Auth::id(),
             'aktivitas' => "Mencetak nota fisik rekening air untuk Unit {$tagihan->unit->nomor_rumah} (Tagihan #TGH-2611-".str_pad((string) $tagihan->id, 4, '0', STR_PAD_LEFT).')',
-            'ip_address' => request()->ip(),
+            'ip_address' => $request->ip(),
             'timestamp' => Carbon::now(),
         ]);
+
+        if ($request->query('format') === 'pdf' || $request->boolean('download')) {
+            return $this->renderNotaPdfResponse($tagihan, $pembayaran, $notaData, $request->boolean('download'));
+        }
 
         return view('admin.nota-cetak', array_merge($notaData, [
             'tagihan' => $tagihan,
@@ -640,10 +648,14 @@ class DashboardController extends Controller
     }
 
     /**
-     * Cetak / Unduh PDF Surat Penyampaian Resmi (Template PT. Arista Jaya) via DomPDF
+     * Cetak / Unduh PDF Surat Penyampaian Resmi (Template PT. Arista Jaya + Logo + QR TTD RSA-2048) via DomPDF
      */
-    public function cetakSuratTunggakan(int $unitId, BatchTagihanService $suratService)
-    {
+    public function cetakSuratTunggakan(
+        int $unitId,
+        Request $request,
+        BatchTagihanService $suratService,
+        RsaSignatureService $rsaSignatureService
+    ) {
         $surat = $suratService->getSuratUntukUnit($unitId);
 
         if (! $surat) {
@@ -653,16 +665,36 @@ class DashboardController extends Controller
         AuditLog::create([
             'user_id' => Auth::id(),
             'aktivitas' => "Mencetak Surat Penyampaian Tunggakan ({$surat['nomor_surat']}) untuk Unit {$surat['nomor_rumah']} ({$surat['jumlah_bulan']} bulan)",
-            'ip_address' => request()->ip(),
+            'ip_address' => $request->ip(),
             'timestamp' => Carbon::now(),
         ]);
 
-        $pdf = Pdf::loadView('admin.surat-tunggakan-pdf', compact('surat'))
-            ->setPaper('a4', 'portrait');
+        $logoDataUri = $this->getLogoAristaDataUri();
+        $qrDataUri = null;
+        $latestTagihan = $surat['rincian_tagihan']->last();
+
+        if ($latestTagihan instanceof Tagihan) {
+            $sigData = $rsaSignatureService->issueTagihanSignature($latestTagihan, $request->root());
+            $qrSvg = (string) QrCode::format('svg')
+                ->size(160)
+                ->margin(1)
+                ->errorCorrection('M')
+                ->generate($sigData['qr_payload']);
+            $qrDataUri = $this->qrSvgToDataUri($qrSvg);
+        }
+
+        $pdf = Pdf::loadView('admin.surat-tunggakan-pdf', [
+            'surat' => $surat,
+            'logoDataUri' => $logoDataUri,
+            'qrDataUri' => $qrDataUri,
+        ])->setPaper('a4', 'portrait');
 
         $safeUnit = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) $surat['nomor_rumah']);
+        $filename = "Surat_Peringatan_{$safeUnit}.pdf";
 
-        return $pdf->download("Surat_Peringatan_{$safeUnit}.pdf");
+        return $request->boolean('download')
+            ? $pdf->download($filename)
+            : $pdf->stream($filename);
     }
 
     /**
@@ -1009,10 +1041,14 @@ class DashboardController extends Controller
     }
 
     /**
-     * Cetak Nota Kriptografis Ber-QR (RSA-2048 + SHA-256) dari Riwayat Pembayaran
+     * Cetak Nota Kriptografis Ber-QR (RSA-2048 + SHA-256) dari Riwayat Pembayaran (HTML Preview atau DomPDF)
      */
-    public function cetakNota($id, RsaSignatureService $rsaSignatureService, BatchTagihanService $batchTagihanService)
-    {
+    public function cetakNota(
+        $id,
+        Request $request,
+        RsaSignatureService $rsaSignatureService,
+        BatchTagihanService $batchTagihanService
+    ) {
         $pembayaran = Pembayaran::with(['tagihan.unit.blok', 'tagihan.bacaanMeter'])->findOrFail($id);
         $tagihan = $pembayaran->tagihan;
         $user = Auth::user();
@@ -1021,14 +1057,69 @@ class DashboardController extends Controller
         AuditLog::create([
             'user_id' => $user->id,
             'aktivitas' => "Mencetak nota kriptografis resmi untuk Unit {$tagihan->unit->nomor_rumah} (Hash: ".substr($notaData['hashSha256'], 0, 10).'...)',
-            'ip_address' => request()->ip(),
+            'ip_address' => $request->ip(),
             'timestamp' => Carbon::now(),
         ]);
+
+        if ($request->query('format') === 'pdf' || $request->boolean('download')) {
+            return $this->renderNotaPdfResponse($tagihan, $pembayaran, $notaData, $request->boolean('download'));
+        }
 
         return view('admin.nota-cetak', array_merge($notaData, [
             'tagihan' => $tagihan,
             'pembayaran' => $pembayaran,
         ]));
+    }
+
+    /**
+     * Render Nota Rekening Air menjadi PDF (DomPDF A5 Landscape) dengan logo & QR tertanam base64.
+     *
+     * @param  array<string, mixed>  $notaData
+     */
+    private function renderNotaPdfResponse(
+        Tagihan $tagihan,
+        ?Pembayaran $pembayaran,
+        array $notaData,
+        bool $download = false
+    ) {
+        $pdf = Pdf::loadView('admin.nota-cetak-pdf', array_merge($notaData, [
+            'tagihan' => $tagihan,
+            'pembayaran' => $pembayaran,
+            'logoDataUri' => $this->getLogoAristaDataUri(),
+            'qrDataUri' => $this->qrSvgToDataUri((string) $notaData['qrSvg']),
+        ]))->setPaper('a5', 'landscape');
+
+        $safeUnit = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) ($tagihan->unit->nomor_rumah ?? 'unit'));
+        $safePriode = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) ($tagihan->priode ?? date('Y-m')));
+        $filename = "Nota_Air_{$safeUnit}_{$safePriode}.pdf";
+
+        return $download ? $pdf->download($filename) : $pdf->stream($filename);
+    }
+
+    /**
+     * Mengambil data URI base64 logo resmi PT. Arista Jaya agar 100% terbaca di DomPDF.
+     */
+    private function getLogoAristaDataUri(): ?string
+    {
+        $logoPath = public_path('images/logo-arista-jaya.png');
+        if (! is_file($logoPath)) {
+            return null;
+        }
+
+        $bytes = @file_get_contents($logoPath);
+        if ($bytes === false) {
+            return null;
+        }
+
+        return 'data:image/png;base64,'.base64_encode($bytes);
+    }
+
+    /**
+     * Mengubah SVG QR Code menjadi data URI base64 agar selalu tampil bersih di DomPDF.
+     */
+    private function qrSvgToDataUri(string $qrSvg): string
+    {
+        return 'data:image/svg+xml;base64,'.base64_encode($qrSvg);
     }
 
     /**

@@ -33,7 +33,7 @@
             return '—';
         }
         if (preg_match('/^\d{4}-\d{2}$/', (string) $bill->priode) === 1) {
-            return \Carbon\Carbon::createFromFormat('Y-m', (string) $bill->priode)->translatedFormat('M Y');
+            return \Carbon\Carbon::createFromFormat('!Y-m', (string) $bill->priode)->translatedFormat('M Y');
         }
 
         return (string) ($bill->priode ?: '—');
@@ -272,12 +272,6 @@
                             Z
                         " fill="#FFFFFF" stroke="#64748B" stroke-width="1.25" vector-effect="non-scaling-stroke" />
 
-                        <g opacity="0.35" stroke="#3B82F6" stroke-linecap="round" vector-effect="non-scaling-stroke">
-                            <line x1="6" y1="26" x2="32" y2="2" stroke-width="4.5" />
-                            <line x1="6" y1="46" x2="52" y2="2" stroke-width="6.5" />
-                            <line x1="6" y1="66" x2="72" y2="2" stroke-width="4.5" />
-                        </g>
-
                         <line x1="14" y1="82" x2="446" y2="82"
                               stroke="#64748B" stroke-width="1.2" stroke-dasharray="6,4" stroke-opacity="0.5" vector-effect="non-scaling-stroke" />
                     </svg>
@@ -314,7 +308,7 @@
                         <div class="text-right shrink-0">
                             <span class="text-[10px] font-bold text-[#0F172A] uppercase tracking-wider block">TOTAL KEWAJIBAN</span>
                             <span class="text-lg font-black text-[#2563EB] tracking-tight block leading-tight mt-0.5" x-text="formatRupiah(currentTotal)"></span>
-                            <span x-show="currentDenda > 0" class="text-[10px] font-sans font-bold text-[#DC2626] block leading-tight" x-text="'+ Termasuk denda ' + formatRupiah(currentDenda)"></span>
+                            <span x-show="currentDenda > 0" class="text-[10px] font-sans font-bold text-[#DC2626] block leading-tight" x-text="'Sudah termasuk denda ' + formatRupiah(currentDenda)"></span>
                         </div>
                     </div>
 
@@ -325,9 +319,9 @@
                     <div class="px-3.5 py-2.5 border-b border-[#E2E8F0] bg-white flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-1.5">
                             <span class="text-[11px] font-bold text-[#0F172A]">Rincian Tunggakan Unit <span x-text="currentUnit"></span></span>
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold"
-                                  :class="unitBills.length >= 2 ? 'bg-[#FEF2F2] text-[#B91C1C] border border-[#FCA5A5]' : 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'"
-                                  x-text="unitBills.length + ' Bulan'"></span>
+                            <span class="text-[11px] font-bold"
+                                  :class="unitBills.length >= 2 ? 'text-[#DC2626]' : 'text-[#2563EB]'"
+                                  x-text="'• ' + unitBills.length + ' Bulan'"></span>
                         </div>
                         <div x-show="unitBills.length > 1" class="flex items-center gap-1.5">
                             <button type="button"
@@ -364,8 +358,8 @@
                                         <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px]">
                                             <span class="text-[#64748B]">Pokok <span class="font-mono font-semibold text-[#334155]" x-text="formatRupiah(item.pokok)"></span></span>
                                             <template x-if="item.denda > 0">
-                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-[#FEF2F2] text-[#B91C1C] border border-[#FCA5A5] font-bold">
-                                                    + Denda <span class="ml-0.5 font-mono" x-text="formatRupiah(item.denda)"></span> (<span x-text="item.selisih_bulan"></span> bln)
+                                                <span class="font-semibold text-[#DC2626]">
+                                                    • + Denda <span class="font-mono" x-text="formatRupiah(item.denda)"></span> (<span x-text="item.selisih_bulan"></span> bln)
                                                 </span>
                                             </template>
                                             <template x-if="item.denda === 0">
@@ -405,7 +399,7 @@
                                 :class="metode === 'Tunai' ? 'bg-[#0F172A] text-white font-normal border-[#0F172A] shadow-xs' : 'bg-[#F8FAFC] text-[#64748B] hover:bg-[#F1F5F9] border-[#CBD5E1] font-normal'"
                                 class="py-2.5 px-3 rounded-xl border text-xs flex items-center justify-center gap-2 transition-all cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 13.5v-3a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 10.5v3z"/></svg>
-                            <span>Tunai (Kasir)</span>
+                            <span>Tunai</span>
                         </button>
                         <button type="button" @click="metode = 'Transfer'"
                                 :class="metode === 'Transfer' ? 'bg-[#0F172A] text-white font-normal border-[#0F172A] shadow-xs' : 'bg-[#F8FAFC] text-[#64748B] hover:bg-[#F1F5F9] border-[#CBD5E1] font-normal'"
@@ -479,7 +473,7 @@
                 <table class="w-full text-left text-xs">
                     <thead class="sticky top-0 bg-[#F8FAFC] z-10 border-b border-[#CBD5E1] text-[#0F172A] font-bold uppercase tracking-wider text-[11px]">
                         <tr>
-                            <th class="py-3 px-4 whitespace-nowrap">Unit</th>
+                            <th class="py-3 px-4 text-center whitespace-nowrap">Unit</th>
                             <th class="py-3 px-3">Nama Warga</th>
                             <th class="py-3 px-3 text-right">Volume</th>
                             <th class="py-3 px-3 text-right">Total Kewajiban</th>
@@ -510,15 +504,17 @@
                             :class="selectedIds.includes('{{ $b->id }}') ? 'bg-[#EFF6FF]/60' : 'hover:bg-[#F8FAFC]'"
                             x-show="matchesSearch({{ Js::from(strtolower((string) $b->unit->nomor_rumah)) }}, {{ Js::from(strtolower((string) $b->unit->nama_pemilik)) }})"
                             @click="pickBill({{ Js::from($billPayload) }})">
-                            <td class="py-3.5 px-4 whitespace-nowrap">
-                                <span class="font-mono font-bold text-xs text-[#0F172A] tabular-nums block">
-                                    {{ $b->unit->nomor_rumah }}
-                                </span>
-                                @if($unitArrearsCount >= 2)
-                                <span class="inline-flex items-center mt-0.5 px-1.5 py-0.5 rounded bg-[#FEF2F2] text-[#B91C1C] border border-[#FCA5A5] text-[9px] font-bold">
-                                    {{ $unitArrearsCount }} bln
-                                </span>
-                                @endif
+                            <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                                <div class="inline-flex flex-col items-center">
+                                    <span class="font-mono font-bold text-xs text-[#0F172A] tabular-nums">
+                                        {{ $b->unit->nomor_rumah }}
+                                    </span>
+                                    @if($unitArrearsCount >= 2)
+                                    <span class="mt-0.5 text-[10px] font-bold text-[#DC2626]">
+                                        {{ $unitArrearsCount }} Bulan
+                                    </span>
+                                    @endif
+                                </div>
                             </td>
                             <td class="py-3.5 px-3">
                                 <span class="font-bold text-[#0F172A] block">{{ $b->unit->nama_pemilik }}</span>
@@ -527,7 +523,7 @@
                                     <span class="{{ $isTunggakanLama ? 'font-bold text-[#DC2626]' : 'font-semibold text-[#0F172A]' }}">{{ $billPeriode }}</span>
                                 </span>
                                 @if($dendaEfektif > 0)
-                                <span class="inline-flex items-center mt-0.5 px-1.5 py-0.5 rounded bg-[#FEF2F2] text-[#B91C1C] border border-[#FCA5A5] text-[9px] font-bold">
+                                <span class="block mt-0.5 text-[10px] font-semibold text-[#DC2626]">
                                     + Denda Rp {{ number_format($dendaEfektif, 0, ',', '.') }}
                                 </span>
                                 @endif
@@ -595,34 +591,42 @@
 
                     @if(count($notaPrompt['notas']) === 1)
                         @php $singleNota = $notaPrompt['notas'][0]; @endphp
-                        <div class="flex flex-col sm:flex-row gap-2.5">
-                            <a href="{{ $singleNota['url'] }}"
+                        <div class="flex flex-col gap-2">
+                            <a href="{{ $singleNota['url'] }}?format=pdf"
                                target="_blank"
                                @click="open = false"
-                               class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold shadow-xs transition-colors">
+                               class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold shadow-xs transition-colors">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/>
                                 </svg>
-                                <span>Ya, Cetak Nota ({{ $singleNota['periode'] }})</span>
+                                <span>Ya, Cetak Nota PDF ({{ $singleNota['periode'] }})</span>
                             </a>
-                            <button type="button"
-                                    @click="open = false"
-                                    class="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#334155] text-xs font-bold cursor-pointer transition-colors">
-                                Tidak, Lanjut Pembayaran
-                            </button>
+                            <div class="flex flex-col sm:flex-row gap-2">
+                                <a href="{{ $singleNota['url'] }}"
+                                   target="_blank"
+                                   @click="open = false"
+                                   class="flex-1 inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] text-[#1D4ED8] text-xs font-bold transition-colors">
+                                    Pratinjau Nota HTML
+                                </a>
+                                <button type="button"
+                                        @click="open = false"
+                                        class="flex-1 inline-flex items-center justify-center px-4 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#334155] text-xs font-bold cursor-pointer transition-colors">
+                                    Tidak, Lanjut Pembayaran
+                                </button>
+                            </div>
                         </div>
                     @else
                         <div class="space-y-2">
-                            <p class="text-[11px] font-bold uppercase tracking-wider text-[#475569]">Pilih Nota Periode yang Ingin Dicetak:</p>
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-[#475569]">Pilih Nota PDF Periode yang Ingin Dicetak:</p>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 @foreach($notaPrompt['notas'] as $itemNota)
-                                    <a href="{{ $itemNota['url'] }}"
+                                    <a href="{{ $itemNota['url'] }}?format=pdf"
                                        target="_blank"
                                        class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold shadow-xs transition-colors">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/>
                                         </svg>
-                                        <span>Cetak {{ $itemNota['periode'] }}</span>
+                                        <span>Cetak PDF {{ $itemNota['periode'] }}</span>
                                     </a>
                                 @endforeach
                             </div>

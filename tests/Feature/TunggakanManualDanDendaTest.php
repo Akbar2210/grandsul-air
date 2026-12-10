@@ -149,7 +149,7 @@ class TunggakanManualDanDendaTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.pembayaran', ['tagihan_id' => $billOct->id]))
             ->assertOk()
-            ->assertSee('3 bln')
+            ->assertSee('3 Bulan')
             ->assertSee('Denda Rp 10.000');
 
         // Bayar bulan 10 hanya pokoknya (Rp 40.000) -> status harus 'sebagian' karena belum termasuk denda Rp 10.000

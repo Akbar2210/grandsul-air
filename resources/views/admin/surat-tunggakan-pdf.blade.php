@@ -6,13 +6,13 @@
     <style>
         @page {
             size: A4 portrait;
-            margin: 18mm 22mm 20mm 22mm;
+            margin: 14mm 20mm 14mm 20mm;
         }
         body {
             font-family: DejaVu Sans, Arial, Helvetica, sans-serif;
             color: #111827;
-            font-size: 12px;
-            line-height: 1.65;
+            font-size: 11.5px;
+            line-height: 1.55;
             margin: 0;
             padding: 0;
         }
@@ -28,31 +28,19 @@
             width: 100%;
             border-collapse: collapse;
             border-bottom: 2.5px solid #1D4ED8;
-            padding-bottom: 8px;
-        }
-        .kop-logo-cell {
-            width: 72px;
-            vertical-align: middle;
-            text-align: center;
             padding-bottom: 6px;
         }
-        .kop-logo-box {
-            width: 58px;
-            height: 58px;
-            border: 2.5px solid #334155;
-            line-height: 58px;
+        .kop-logo-cell {
+            width: 82px;
+            vertical-align: middle;
             text-align: center;
-            font-family: DejaVu Serif, Georgia, serif;
-            font-size: 24px;
-            font-weight: bold;
-            color: #1E293B;
-            margin: 0 auto;
+            padding-bottom: 4px;
         }
         .kop-title-cell {
             text-align: center;
             vertical-align: middle;
             padding-right: 40px;
-            padding-bottom: 6px;
+            padding-bottom: 4px;
         }
         .kop-company {
             font-family: DejaVu Serif, Georgia, serif;
@@ -78,7 +66,7 @@
         }
         .judul-wrap {
             text-align: center;
-            margin: 22px 0 24px 0;
+            margin: 14px 0 16px 0;
         }
         .judul-main {
             font-size: 15px;
@@ -95,19 +83,19 @@
             margin: 4px 0 0 0;
         }
         p {
-            margin: 0 0 12px 0;
+            margin: 0 0 9px 0;
         }
         .indent {
             text-indent: 34px;
             text-align: justify;
         }
         .rincian-wrap {
-            margin: 14px 0 18px 34px;
+            margin: 10px 0 14px 34px;
         }
         .rincian-table {
             width: 390px;
             border-collapse: collapse;
-            font-size: 12px;
+            font-size: 11.5px;
         }
         .rincian-table td {
             padding: 4px 2px;
@@ -132,12 +120,19 @@
             padding-top: 7px;
         }
         .ttd-wrap {
-            margin-top: 34px;
-            font-size: 12px;
-            line-height: 1.5;
+            margin-top: 20px;
+            font-size: 11.5px;
+            line-height: 1.45;
+            page-break-inside: avoid;
         }
-        .ttd-space {
-            height: 64px;
+        .ttd-qr-box {
+            margin: 6px 0 6px 8px;
+            width: 78px;
+            height: 78px;
+            border: 1px solid #334155;
+            padding: 3px;
+            background: #FFFFFF;
+            text-align: center;
         }
         .ttd-name {
             font-weight: bold;
@@ -151,7 +146,9 @@
     <table class="kop-table">
         <tr>
             <td class="kop-logo-cell">
-                <div class="kop-logo-box">AJ</div>
+                @if(! empty($logoDataUri))
+                    <img src="{{ $logoDataUri }}" alt="Logo PT. Arista Jaya" style="width: 68px; height: auto;">
+                @endif
             </td>
             <td class="kop-title-cell">
                 <p class="kop-company">PT. ARISTA JAYA</p>
@@ -214,12 +211,23 @@
 
     <div class="ttd-wrap">
         <p>Makassar, {{ $surat['tanggal_surat'] }}</p>
-        <p style="margin-top: 12px; margin-bottom: 2px;"><strong>PT. ARISTA JAYA</strong></p>
+        <p style="margin-top: 10px; margin-bottom: 2px;"><strong>PT. ARISTA JAYA</strong></p>
         <p style="margin-bottom: 2px;">General Kontraktor dan Real Estate</p>
-        <p>Ttd,</p>
-        <div class="ttd-space"></div>
+        <p style="margin-bottom: 4px;">Ttd.</p>
+
+        @if(! empty($qrDataUri))
+            <div class="ttd-qr-box">
+                <img src="{{ $qrDataUri }}" alt="QR Tanda Tangan Digital RSA-2048" style="width: 72px; height: 72px; display: block;">
+            </div>
+            <p style="font-size: 7.5px; color: #334155; font-weight: bold; margin: 0 0 6px 6px; letter-spacing: 0.4px;">
+                TTD DIGITAL RSA-2048
+            </p>
+        @else
+            <div style="height: 52px;"></div>
+        @endif
+
         <p class="ttd-name" style="margin-bottom: 2px;">Ir. Muh. Arief Mone, MT</p>
-        <p>Direktur</p>
+        <p style="margin-bottom: 0;">Direktur</p>
     </div>
 </body>
 </html>
