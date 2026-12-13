@@ -312,7 +312,7 @@
                             </a>
                             <a href="{{ route('admin.tagihan.nota', ['id' => $t->id, 'format' => 'pdf']) }}"
                                target="_blank"
-                               title="Cetak Nota PDF (DomPDF)"
+                               title="Cetak Nota PDF"
                                class="inline-flex items-center ml-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#CBD5E1] font-normal text-[11px] transition-colors">
                                 PDF
                             </a>

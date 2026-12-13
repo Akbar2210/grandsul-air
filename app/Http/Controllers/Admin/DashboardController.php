@@ -568,7 +568,7 @@ class DashboardController extends Controller
         $elapsedSeconds = round(microtime(true) - $startedAt, 2);
 
         $priode = $result['periode'];
-        $periodeLabel = Carbon::createFromFormat('Y-m', $priode)->translatedFormat('F Y');
+        $periodeLabel = Carbon::createFromFormat('!Y-m', $priode)->translatedFormat('F Y');
 
         // Pencegahan duplikasi batch pada periode yang sama (TC_028)
         if ($result['already_processed']) {
@@ -735,7 +735,7 @@ class DashboardController extends Controller
                 : $now->format('ym');
             $kode = $bill->kode_tagihan ?? ('TGH-'.$ym.'-'.str_pad((string) $bill->id, 4, '0', STR_PAD_LEFT));
             $periodeLabel = preg_match('/^\d{4}-\d{2}$/', (string) $bill->priode) === 1
-                ? Carbon::createFromFormat('Y-m', (string) $bill->priode)->translatedFormat('M Y')
+                ? Carbon::createFromFormat('!Y-m', (string) $bill->priode)->translatedFormat('M Y')
                 : (string) ($bill->priode ?: '—');
 
             $dendaEfektif = $bill->getDendaEfektif($now);
@@ -874,7 +874,7 @@ class DashboardController extends Controller
             });
 
             $periodeLabel = preg_match('/^\d{4}-\d{2}$/', (string) $tagihan->priode) === 1
-                ? Carbon::createFromFormat('Y-m', (string) $tagihan->priode)->translatedFormat('M Y')
+                ? Carbon::createFromFormat('!Y-m', (string) $tagihan->priode)->translatedFormat('M Y')
                 : (string) $tagihan->priode;
             $dendaLog = $dendaEfektif > 0 ? ' (termasuk denda Rp '.number_format($dendaEfektif, 0, ',', '.').')' : '';
 
@@ -948,7 +948,7 @@ class DashboardController extends Controller
                 $bill->save();
 
                 $label = preg_match('/^\d{4}-\d{2}$/', (string) $bill->priode) === 1
-                    ? Carbon::createFromFormat('Y-m', (string) $bill->priode)->translatedFormat('M Y')
+                    ? Carbon::createFromFormat('!Y-m', (string) $bill->priode)->translatedFormat('M Y')
                     : (string) $bill->priode;
 
                 $periodeLabels[] = $label;
@@ -1109,20 +1109,31 @@ class DashboardController extends Controller
 
     /**
      * Mengambil data URI base64 logo resmi PT. Arista Jaya agar 100% terbaca di DomPDF.
+     * Memprioritaskan format JPEG karena DomPDF dapat merendernya tanpa ekstensi PHP GD.
      */
     private function getLogoAristaDataUri(): ?string
     {
-        $logoPath = public_path('images/logo-arista-jaya.png');
-        if (! is_file($logoPath)) {
-            return null;
+        $candidates = [
+            ['path' => public_path('images/logo-arista-jaya.jpg'), 'mime' => 'image/jpeg'],
+            ['path' => public_path('images/logo-arista-kop.jpg'), 'mime' => 'image/jpeg'],
+        ];
+
+        if (function_exists('imagecreatefrompng')) {
+            $candidates[] = ['path' => public_path('images/logo-arista-jaya.png'), 'mime' => 'image/png'];
         }
 
-        $bytes = @file_get_contents($logoPath);
-        if ($bytes === false) {
-            return null;
+        foreach ($candidates as $candidate) {
+            if (! is_file($candidate['path'])) {
+                continue;
+            }
+
+            $bytes = @file_get_contents($candidate['path']);
+            if ($bytes !== false) {
+                return 'data:'.$candidate['mime'].';base64,'.base64_encode($bytes);
+            }
         }
 
-        return 'data:image/png;base64,'.base64_encode($bytes);
+        return null;
     }
 
     /**

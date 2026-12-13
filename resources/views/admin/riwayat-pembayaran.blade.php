@@ -130,7 +130,7 @@
                                 @if($isLunas)
                                 <a href="{{ route('admin.nota.cetak', ['id' => $p->id, 'format' => 'pdf']) }}"
                                    target="_blank"
-                                   title="Cetak Nota PDF (DomPDF)"
+                                   title="Cetak Nota PDF"
                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-normal text-[11px] transition-colors">
                                     <span>PDF</span>
                                 </a>

@@ -301,7 +301,7 @@ class GrandSulawesiRealDataSeederTest extends TestCase
         $unpaidPreview->assertOk();
         $unpaidPreview->assertSee('Pratinjau Tagihan');
         $unpaidPreview->assertDontSee('Cetak Langsung');
-        $unpaidPreview->assertDontSee('Buka PDF (DomPDF)');
+        $unpaidPreview->assertDontSee('Buka PDF');
 
         $blockedPdf = $this->actingAs($admin)->get(route('admin.tagihan.nota', ['id' => $tagihan->id, 'format' => 'pdf']));
         $blockedPdf->assertRedirect(route('admin.tagihan.nota', $tagihan->id));

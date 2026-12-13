@@ -194,7 +194,7 @@
                 <td class="nominal">{{ number_format($surat['total_pemakaian'], 0, ',', '.') }},-</td>
             </tr>
             <tr>
-                <td class="label border-b">2. &nbsp; Denda (@Rp.{{ number_format($surat['denda_per_bulan'], 0, ',', '.') }},-/bln)</td>
+                <td class="label border-b">2. &nbsp; Denda &ge; 2 Bln ({{ $surat['jumlah_bulan_denda'] ?? 0 }} bln &times; Rp.{{ number_format($surat['denda_per_bulan'], 0, ',', '.') }},-)</td>
                 <td class="rp border-b">Rp.</td>
                 <td class="nominal border-b">{{ number_format($surat['total_denda'], 0, ',', '.') }},-</td>
             </tr>
