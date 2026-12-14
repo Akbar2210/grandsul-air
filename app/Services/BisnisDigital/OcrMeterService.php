@@ -173,12 +173,12 @@ class OcrMeterService
     }
 
     /**
-     * Mengompres citra foto meteran agar ukuran pengiriman ke AI sangat ringan (di bawah 100 KB)
-     * sehingga proses analisis AI berjalan instan (1-2 detik) tanpa resiko timeout.
+     * Mengompres citra foto meteran agar ukuran pengiriman ke AI ringan sekaligus menjaga
+     * ketajaman seluruh digit roller meteran air.
      */
     public function optimizeImageForAi(string $binaryData): string
     {
-        if (strlen($binaryData) < 90000) {
+        if (strlen($binaryData) < 150000) {
             return $binaryData;
         }
 
@@ -194,7 +194,7 @@ class OcrMeterService
 
             $w = imagesx($src);
             $h = imagesy($src);
-            $maxDim = 640;
+            $maxDim = 1024;
 
             if ($w > $maxDim || $h > $maxDim) {
                 if ($w > $h) {
@@ -212,7 +212,7 @@ class OcrMeterService
             }
 
             ob_start();
-            imagejpeg($src, null, 70);
+            imagejpeg($src, null, 85);
             $compressed = ob_get_clean();
             imagedestroy($src);
 
@@ -418,13 +418,14 @@ class OcrMeterService
     {
         $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
 
-        $prompt = "Baca angka meteran air (roller digit hitam, abaikan angka merah) atau angka utama pada foto uji (kertas/layar/label). Ambil bilangan bulat positif.\n".
-            "Skor confidence (0-100): tajam & terang = 90-99; blur/redup/miring/silau meski masih terbaca = wajib 55-68; tidak terbaca sama sekali = null & 0.\n".
-            'Balas JSON murni: {"digits":1820,"confidence":95,"raw_text":"1820"}';
+        $prompt = "Baca seluruh digit utama pada jendela roller meteran air (biasanya 5 kotak hitam seperti 00724 -> 724, abaikan nol di depan; jika ada digit roller merah atau jarum dial merah kecil di bawah, abaikan angka merah) atau angka utama pada foto uji.\n".
+            "Teliti terhadap tiap digit dari kiri ke kanan (jangan melewatkan digit terakhir meski sedang setengah berputar). Ambil bilangan bulat positif.\n".
+            "Skor confidence (0-100): digit terbaca jelas walau sedikit miring atau silau kaca ringan = 85-98; sangat blur/gelap dan meragukan = 50-68; tidak terbaca sama sekali = null & 0.\n".
+            'Balas JSON murni: {"digits":724,"confidence":95,"raw_text":"00724"}';
 
         $generationConfig = [
             'temperature' => 0.1,
-            'maxOutputTokens' => 96,
+            'maxOutputTokens' => 128,
             'response_mime_type' => 'application/json',
         ];
 
@@ -527,8 +528,7 @@ class OcrMeterService
             $message = 'Angka meteran berhasil dideteksi.';
 
             if ($confidence > 0 && $confidence < self::MIN_OCR_CONFIDENCE) {
-                $digits = $this->simulateLowConfidenceOcrMisread($digits);
-                $message = 'Foto blur/redup/miring — hasil pembacaan OCR berisiko meleset dan akan ditandai Ter-flag.';
+                $message = 'Foto blur/redup/miring — pastikan angka meteran sesuai fisik (akan ditandai Ter-flag jika tidak dikoreksi).';
             }
 
             return [
