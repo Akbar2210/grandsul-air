@@ -176,7 +176,8 @@
                                 :class="{
                                     'bg-[#0F172A] text-white border-[#0F172A] ring-2 ring-[#0F172A]/20': selectedUnit?.id === u.id,
                                     'bg-white text-[#0F172A] border-[#CBD5E1] hover:bg-[#F8FAFC]': selectedUnit?.id !== u.id && u.status === 'belum_dicatat',
-                                    'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]': selectedUnit?.id !== u.id && (u.status === 'valid' || u.status === 'ter_flag'),
+                                    'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]': selectedUnit?.id !== u.id && u.status === 'valid',
+                                    'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]': selectedUnit?.id !== u.id && u.status === 'ter_flag',
                                     'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]': selectedUnit?.id !== u.id && u.status === 'ditolak',
                                 }"
                             >
@@ -184,7 +185,8 @@
                                 <span
                                     class="w-1.5 h-1.5 rounded-full shrink-0"
                                     :class="{
-                                        'bg-[#22C55E]': u.status === 'valid' || u.status === 'ter_flag',
+                                        'bg-[#22C55E]': u.status === 'valid',
+                                        'bg-[#F59E0B]': u.status === 'ter_flag',
                                         'bg-[#EF4444]': u.status === 'ditolak',
                                         'bg-[#94A3B8]': u.status === 'belum_dicatat'
                                     }"
@@ -248,8 +250,11 @@
                     </div>
 
                     <div class="text-right shrink-0">
-                        <template x-if="selectedUnit?.status === 'valid' || selectedUnit?.status === 'ter_flag'">
+                        <template x-if="selectedUnit?.status === 'valid'">
                             <span class="text-[#15803D] text-[10px] font-bold">Sudah Dicatat</span>
+                        </template>
+                        <template x-if="selectedUnit?.status === 'ter_flag'">
+                            <span class="text-[#B45309] text-[10px] font-bold">Ter-flag</span>
                         </template>
                         <template x-if="selectedUnit?.status === 'ditolak'">
                             <span class="text-[#DC2626] text-[10px] font-bold">Perlu Foto Ulang</span>
@@ -686,7 +691,9 @@
                 }
 
                 if (u.has_coords && u.latitude !== null && u.longitude !== null) {
-                    const dist = this.calculateHaversineMeters(parsedLat, parsedLng, Number(u.latitude), Number(u.longitude));
+                    const unitLat = Number(u.latitude);
+                    const unitLng = Number(u.longitude);
+                    const dist = this.calculateHaversineMeters(parsedLat, parsedLng, unitLat, unitLng);
                     this.gpsDistanceMeters = dist;
                     const maxRadius = Number(u.radius_toleransi || 50);
 
@@ -697,10 +704,31 @@
                         this.gpsTitle = 'Lokasi Sesuai';
                         this.gpsStatusMessage = `Anda berada ${dist} m dari rumah unit ini (radius toleransi ${maxRadius} m).`;
                     } else {
-                        this.isGpsValid = false;
-                        this.gpsUnverified = false;
-                        this.gpsTitle = 'Lokasi Ditolak (Di Luar Radius Unit)';
-                        this.gpsStatusMessage = `Jarak Anda ${dist} m dari unit (melebihi batas ${maxRadius} m). Pencatatan akan ditolak saat disimpan.`;
+                        const areas = Array.isArray(geofenceConfig.locations) ? geofenceConfig.locations : [];
+                        let matchedOtherArea = null;
+                        for (const area of areas) {
+                            const areaRadius = Number(area.radius_meters || geofenceConfig.radius_meters || 700);
+                            const unitToArea = this.calculateHaversineMeters(unitLat, unitLng, Number(area.lat), Number(area.lng));
+                            const petugasToArea = this.calculateHaversineMeters(parsedLat, parsedLng, Number(area.lat), Number(area.lng));
+                            if (unitToArea > areaRadius && petugasToArea <= areaRadius) {
+                                matchedOtherArea = { name: area.name || 'Area Terdaftar', radius: areaRadius, dist: petugasToArea };
+                                break;
+                            }
+                        }
+
+                        if (matchedOtherArea) {
+                            this.gpsDistanceMeters = matchedOtherArea.dist;
+                            this.isGpsValid = true;
+                            this.gpsUnverified = false;
+                            this.gpsRejectionWarning = '';
+                            this.gpsTitle = 'Lokasi Sesuai';
+                            this.gpsStatusMessage = `Anda berada ${matchedOtherArea.dist} m dari titik ${matchedOtherArea.name} (radius toleransi ${matchedOtherArea.radius} m).`;
+                        } else {
+                            this.isGpsValid = false;
+                            this.gpsUnverified = false;
+                            this.gpsTitle = 'Lokasi Ditolak (Di Luar Radius Unit)';
+                            this.gpsStatusMessage = `Jarak Anda ${dist} m dari unit (melebihi batas ${maxRadius} m). Pencatatan akan ditolak saat disimpan.`;
+                        }
                     }
                 } else {
                     const areas = Array.isArray(geofenceConfig.locations) && geofenceConfig.locations.length > 0
