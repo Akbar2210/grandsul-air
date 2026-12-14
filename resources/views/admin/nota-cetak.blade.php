@@ -375,13 +375,6 @@
                             </tr>
                         </tbody>
                     </table>
-
-                    @if(! empty($hashSha256))
-                        <div class="mt-2.5 pt-1.5 border-t border-dashed border-[#CBD5E1] text-[8.5px] leading-snug text-[#475569]">
-                            <span class="font-bold uppercase tracking-wider text-[#334155] block">Sidik Jari SHA-256:</span>
-                            <span id="nota-sha256-hash" class="font-mono break-all select-all text-[#0F172A]">{{ $hashSha256 }}</span>
-                        </div>
-                    @endif
                 </div>
 
             </div>

@@ -276,13 +276,6 @@
                         </tr>
                     </tbody>
                 </table>
-
-                @if(! empty($hashSha256))
-                    <div style="margin-top: 6px; padding-top: 4px; border-top: 1px dashed #CBD5E1; font-size: 6.5px; line-height: 1.3; color: #475569;">
-                        <div style="font-weight: bold; color: #334155;">SIDIK JARI SHA-256:</div>
-                        <div style="font-family: 'Courier New', monospace; word-break: break-all; color: #0F172A;">{{ $hashSha256 }}</div>
-                    </div>
-                @endif
             </td>
         </tr>
     </table>
