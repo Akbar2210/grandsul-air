@@ -117,7 +117,7 @@ class BugReportFixesTest extends TestCase
 
         $response->assertRedirect();
         $response->assertSessionHas('active_batch_id');
-        $this->assertStringContainsString('Job batch berjalan di latar belakang (Laravel Queue)', (string) session('success'));
+        $this->assertStringContainsString('Proses tagihan selesai', (string) session('success'));
 
         $batchId = (string) session('active_batch_id');
         $statusResponse = $this->actingAs($this->admin)->getJson(route('admin.tagihan.batch-status', ['batchId' => $batchId]));

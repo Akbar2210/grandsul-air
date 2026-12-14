@@ -13,8 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * ============================================================================
- * KONSENTRASI ENTERPRISE: METODE BATCH PROCESSING (Wahyu Anwar)
- * Sistem Pengelolaan Air Bersih Kompleks Perumahan Grand Sulawesi
+ * KONSENTRASI ENTERPRISE: METODE BATCH PROCESSING
+
  * ============================================================================
  * File ini adalah pusat logika metode Batch Processing yang mencakup:
  * 1. Eksekusi Tagihan Massal (Batch Billing Queue)

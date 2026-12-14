@@ -498,8 +498,17 @@
             <main class="flex-1 px-4 sm:px-6 lg:px-10 pt-4 pb-6 sm:pt-5 sm:pb-8 bg-[#F1F5F9]">
 
                 {{-- Flash Messages --}}
-                @if(session('success'))
-                <div class="mb-3 px-4 py-3 bg-white border border-[#E2E8F0] rounded-xl text-sm flex items-center justify-between shadow-xs">
+                @php
+                    $pendingBatchId = (string) session('active_batch_id', '');
+                    $isPendingBatchRunning = $pendingBatchId !== ''
+                        && optional(\Illuminate\Support\Facades\Bus::findBatch($pendingBatchId))->finished() === false;
+                @endphp
+                @if(session('success') && ! $isPendingBatchRunning)
+                <div x-data="{ show: true }"
+                     x-init="setTimeout(() => show = false, 7000)"
+                     x-show="show"
+                     x-transition.opacity.duration.300ms
+                     class="mb-3 px-4 py-3 bg-white border border-[#E2E8F0] rounded-xl text-sm flex items-center justify-between shadow-xs">
                     <div class="flex items-center gap-2.5 text-[#0F172A] font-medium">
                         <svg class="w-5 h-5 text-[#10B981] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         <span>{{ session('success') }}</span>
@@ -509,7 +518,11 @@
                 @endif
 
                 @if(session('error'))
-                <div class="mb-3 px-4 py-3 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-sm flex items-center justify-between shadow-xs">
+                <div x-data="{ show: true }"
+                     x-init="setTimeout(() => show = false, 7000)"
+                     x-show="show"
+                     x-transition.opacity.duration.300ms
+                     class="mb-3 px-4 py-3 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-sm flex items-center justify-between shadow-xs">
                     <div class="flex items-center gap-2.5 text-[#991B1B] font-medium">
                         <svg class="w-5 h-5 text-[#EF4444] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
                         <span>{{ session('error') }}</span>

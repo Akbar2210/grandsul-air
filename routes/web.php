@@ -52,6 +52,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     // 3. Tagihan & Batch Processing + Input Tunggakan Manual + Cetak Nota Fisik Tagihan + Surat Tunggakan Otomatis (>= 4 Bulan)
     Route::get('/tagihan', [AdminDashboardController::class, 'tagihan'])->name('tagihan');
     Route::post('/tagihan/batch', [AdminDashboardController::class, 'batchTagihan'])->name('tagihan.batch');
+    Route::post('/tagihan/batch-chunk', [AdminDashboardController::class, 'batchTagihanChunk'])->name('tagihan.batch-chunk');
+    Route::post('/tagihan/batch-complete', [AdminDashboardController::class, 'batchTagihanComplete'])->name('tagihan.batch-complete');
     Route::get('/tagihan/batch-status/{batchId}', [AdminDashboardController::class, 'batchTagihanStatus'])->name('tagihan.batch-status');
     Route::post('/tagihan/manual', [AdminDashboardController::class, 'storeTagihanManual'])->name('tagihan.manual.store');
     Route::get('/tagihan/{id}/nota', [AdminDashboardController::class, 'cetakNotaTagihan'])->name('tagihan.nota');

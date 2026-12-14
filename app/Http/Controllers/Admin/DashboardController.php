@@ -404,13 +404,20 @@ class DashboardController extends Controller
         $currentTagihanCount = count($billedIdsInPeriode);
 
         // Data pembacaan valid pada periode terpilih yang siap diproses menjadi tagihan
-        $unbilledCount = BacaanMeter::query()
+        $pendingBacaanIds = BacaanMeter::query()
             ->where('bulan', $batchMonth)
             ->where('tahun', $batchYear)
             ->where('status_verifikasi', 'valid')
             ->when(! empty($billedIdsInPeriode), fn ($q) => $q->whereNotIn('unit_id', $billedIdsInPeriode))
-            ->distinct('unit_id')
-            ->count('unit_id');
+            ->orderBy('id')
+            ->get(['id', 'unit_id'])
+            ->unique('unit_id')
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->values()
+            ->all();
+
+        $unbilledCount = count($pendingBacaanIds);
 
         // Persentase progress bar antrean batch: kosong (0%) saat tidak ada antrean, terisi proporsional saat ada data valid siap diproses
         $queuePercent = $unbilledCount > 0
@@ -427,6 +434,7 @@ class DashboardController extends Controller
             'total_target' => $totalTargetUnit,
             'processed' => $currentTagihanCount,
             'unbilled_count' => $unbilledCount,
+            'pending_ids' => $pendingBacaanIds,
             'sisa_target' => max(0, $totalTargetUnit - $currentTagihanCount),
             'status' => $workerStatus,
             'percent' => $queuePercent,
@@ -637,7 +645,75 @@ class DashboardController extends Controller
         return redirect()
             ->route('admin.tagihan', ['periode' => $priode])
             ->with('active_batch_id', $batch->id)
-            ->with('success', "Job batch berjalan di latar belakang (Laravel Queue) untuk {$totalUnits} unit periode {$periodeLabel}.");
+            ->with('success', "Proses tagihan selesai untuk {$totalUnits} unit periode {$periodeLabel}.");
+    }
+
+    /**
+     * Memproses satu chunk ID bacaan meteran via AJAX (bertahap per 10 unit / per unit).
+     */
+    public function batchTagihanChunk(Request $request, BatchTagihanService $batchTagihanService): JsonResponse
+    {
+        $validated = $request->validate([
+            'periode' => 'required|regex:/^\d{4}-\d{2}$/',
+            'bacaan_ids' => 'required|array|min:1|max:50',
+            'bacaan_ids.*' => 'integer|min:1',
+        ]);
+
+        $processedNow = $batchTagihanService->processBacaanChunk(
+            (string) $validated['periode'],
+            array_map('intval', $validated['bacaan_ids'])
+        );
+
+        return response()->json([
+            'ok' => true,
+            'processed_now' => $processedNow,
+        ]);
+    }
+
+    /**
+     * Mencatat notifikasi & audit log setelah seluruh chunk batch selesai diproses.
+     */
+    public function batchTagihanComplete(Request $request, BatchTagihanService $batchTagihanService): JsonResponse
+    {
+        $validated = $request->validate([
+            'periode' => 'required|regex:/^\d{4}-\d{2}$/',
+            'total_processed' => 'required|integer|min:0',
+            'elapsed_seconds' => 'nullable|numeric|min:0',
+        ]);
+
+        $user = Auth::user();
+        $priode = (string) $validated['periode'];
+        $totalUnits = (int) $validated['total_processed'];
+        $elapsedSeconds = round((float) ($validated['elapsed_seconds'] ?? 0), 2);
+        $periodeLabel = Carbon::createFromFormat('!Y-m', $priode)->translatedFormat('F Y');
+        $notaCount = Tagihan::query()->where('priode', $priode)->count();
+        $suratCount = $batchTagihanService->getDaftarSuratOtomatis()->count();
+
+        if ($totalUnits > 0) {
+            Notifikasi::create([
+                'user_id' => $user->id,
+                'unit_id' => null,
+                'judul' => 'Batch Tagihan Massal Selesai',
+                'pesan' => "Kalkulasi tarif progresif untuk {$notaCount} tagihan periode {$periodeLabel} selesai diproses dalam {$elapsedSeconds} detik ({$totalUnits} tagihan baru terbit, {$suratCount} surat tunggakan).",
+                'tipe' => 'batch',
+                'link' => route('admin.tagihan', ['periode' => $priode]),
+                'status_terkirim' => true,
+                'is_read' => false,
+                'tgl_kirim' => Carbon::now(),
+            ]);
+
+            AuditLog::create([
+                'user_id' => $user->id,
+                'aktivitas' => "Mengeksekusi proses batch tagihan air massal periode {$periodeLabel} ({$totalUnits} tagihan baru terbit, total {$notaCount} unit selesai dalam {$elapsedSeconds} detik)",
+                'ip_address' => $request->ip(),
+                'timestamp' => Carbon::now(),
+            ]);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'message' => "Proses tagihan selesai ({$totalUnits} tagihan baru terbit untuk periode {$periodeLabel}).",
+        ]);
     }
 
     /**

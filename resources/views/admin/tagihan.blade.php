@@ -107,58 +107,32 @@
 
     @php
         $activeBatchId = (string) (request()->query('batch_id') ?: session('active_batch_id', ''));
+        $activeBatchObj = $activeBatchId !== '' ? \Illuminate\Support\Facades\Bus::findBatch($activeBatchId) : null;
+        $isBatchRunning = $activeBatchObj !== null && ! $activeBatchObj->finished();
+        $batchDoneCount = request()->query('batch_done');
+        $cleanTagihanUrl = route('admin.tagihan', array_filter([
+            'periode' => $selectedPeriode ?: null,
+            'blok' => $selectedBlok ?: null,
+            'search' => ($search ?? '') !== '' ? $search : null,
+        ]));
     @endphp
-    @if($activeBatchId !== '')
-        <div class="bg-[#EFF6FF] border border-[#93C5FD] rounded-xl p-4 sm:p-5 shadow-xs space-y-2.5"
-             x-data="{
-                batchId: '{{ $activeBatchId }}',
-                statusUrl: '{{ route('admin.tagihan.batch-status', ['batchId' => $activeBatchId]) }}',
-                progress: 0,
-                processedUnits: 0,
-                totalUnits: 0,
-                finished: false,
-                failedJobs: 0,
-                timer: null,
-                async poll() {
-                    try {
-                        const res = await fetch(this.statusUrl, { headers: { 'Accept': 'application/json' } });
-                        if (!res.ok) return;
-                        const data = await res.json();
-                        this.progress = Number(data.progress || 0);
-                        this.processedUnits = Number(data.processed_units || 0);
-                        this.totalUnits = Number(data.total_units || 0);
-                        this.finished = Boolean(data.finished);
-                        this.failedJobs = Number(data.failed_jobs || 0);
-                        if (this.finished && this.timer) {
-                            clearInterval(this.timer);
-                            this.timer = null;
-                        }
-                    } catch (e) {}
-                },
-                init() {
-                    this.poll();
-                    this.timer = setInterval(() => this.poll(), 1500);
+
+    @if($batchDoneCount !== null)
+        <div x-data="{ show: true }"
+             x-init="
+                setTimeout(() => show = false, 7000);
+                if (window.history && window.history.replaceState) {
+                    window.history.replaceState({}, '', '{{ $cleanTagihanUrl }}');
                 }
-             }">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full" :class="finished ? 'bg-[#16A34A]' : 'bg-[#2563EB] animate-pulse'"></span>
-                    <span class="text-xs sm:text-sm font-bold text-[#0F172A]">
-                        Job batch berjalan di latar belakang (Laravel Queue)
-                    </span>
-                </div>
-                <span class="text-xs font-mono font-bold text-[#1D4ED8]" x-text="processedUnits + '/' + totalUnits + ' unit (' + progress + '%)'"></span>
+             "
+             x-show="show"
+             x-transition.opacity.duration.300ms
+             class="px-4 py-3 bg-white border border-[#E2E8F0] rounded-xl text-sm flex items-center justify-between shadow-xs">
+            <div class="flex items-center gap-2.5 text-[#0F172A] font-medium">
+                <svg class="w-5 h-5 text-[#10B981] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Proses tagihan selesai ({{ (int) $batchDoneCount }} tagihan baru terbit untuk periode {{ $periodeStr }}).</span>
             </div>
-            <div class="w-full h-2.5 bg-white rounded-full overflow-hidden border border-[#BFDBFE]">
-                <div class="h-full transition-all duration-300 rounded-full"
-                     :class="finished ? 'bg-[#16A34A]' : 'bg-[#2563EB]'"
-                     :style="'width: ' + progress + '%'"></div>
-            </div>
-            <div class="flex items-center justify-between text-[11px] text-[#334155]">
-                <span x-text="finished ? 'Seluruh tagihan batch selesai diproses di latar belakang.' : 'Memproses tagihan secara asinkron per chunk (50 unit/job)...'"></span>
-                <a x-show="finished" href="{{ route('admin.tagihan', ['periode' => $selectedPeriode ?? request('periode')]) }}"
-                   class="font-bold text-[#2563EB] hover:underline">Muat Ulang Tabel</a>
-            </div>
+            <span class="text-xs px-2.5 py-0.5 rounded-md bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] font-semibold">Berhasil</span>
         </div>
     @endif
 
@@ -210,41 +184,154 @@
     </div>
 
     {{-- ==================== PEMROSESAN TAGIHAN MASSAL (BATCH) ==================== --}}
-    <div class="bg-white rounded-xl border border-[#CBD5E1] p-5 sm:p-6 shadow-sm">
+    <div class="bg-white rounded-xl border border-[#CBD5E1] p-5 sm:p-6 shadow-sm"
+         x-data="{
+            batchId: '{{ $isBatchRunning ? $activeBatchId : '' }}',
+            statusUrl: '{{ $isBatchRunning ? route('admin.tagihan.batch-status', ['batchId' => $activeBatchId]) : '' }}',
+            chunkUrl: '{{ route('admin.tagihan.batch-chunk') }}',
+            completeUrl: '{{ route('admin.tagihan.batch-complete') }}',
+            reloadUrl: '{{ $cleanTagihanUrl }}',
+            batchPeriode: '{{ $batchInfo['periode'] ?? ($selectedPeriode ?: now()->format('Y-m')) }}',
+            pendingIds: @js($batchInfo['pending_ids'] ?? []),
+            initialUnbilled: {{ (int) ($batchInfo['unbilled_count'] ?? 0) }},
+            initialProcessed: {{ (int) ($batchInfo['processed'] ?? 0) }},
+            totalTarget: {{ (int) ($batchInfo['total_target'] ?? 0) }},
+            unbilledCount: {{ (int) ($batchInfo['unbilled_count'] ?? 0) }},
+            processedCount: {{ (int) ($batchInfo['processed'] ?? 0) }},
+            percent: {{ (int) ($batchInfo['percent'] ?? 0) }},
+            isRunning: {{ $isBatchRunning ? 'true' : 'false' }},
+            timer: null,
+            updateBarPercent() {
+                if (this.unbilledCount > 0 && this.totalTarget > 0) {
+                    this.percent = Math.min(100, Math.max(3, Math.round((this.unbilledCount / this.totalTarget) * 100)));
+                } else {
+                    this.percent = 0;
+                }
+            },
+            async startChunkedBatch(formEl) {
+                if (this.isRunning) return;
+                if (!Array.isArray(this.pendingIds) || this.pendingIds.length === 0) {
+                    formEl.submit();
+                    return;
+                }
+
+                this.isRunning = true;
+                const csrf = document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '';
+                const chunkSize = this.pendingIds.length > 10 ? 10 : 1;
+                const startedAt = performance.now();
+                let totalProcessedNow = 0;
+
+                try {
+                    for (let i = 0; i < this.pendingIds.length; i += chunkSize) {
+                        const chunk = this.pendingIds.slice(i, i + chunkSize);
+                        const res = await fetch(this.chunkUrl, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrf,
+                            },
+                            body: JSON.stringify({
+                                periode: this.batchPeriode,
+                                bacaan_ids: chunk,
+                            }),
+                        });
+
+                        if (!res.ok) {
+                            throw new Error('Chunk request failed');
+                        }
+
+                        const data = await res.json();
+                        const done = Number(data.processed_now || chunk.length);
+                        totalProcessedNow += done;
+                        this.unbilledCount = Math.max(0, this.unbilledCount - done);
+                        this.processedCount += done;
+                        this.updateBarPercent();
+
+                        if (i + chunkSize < this.pendingIds.length) {
+                            await new Promise((resolve) => setTimeout(resolve, 250));
+                        }
+                    }
+
+                    const elapsed = ((performance.now() - startedAt) / 1000).toFixed(2);
+                    await fetch(this.completeUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': csrf,
+                        },
+                        body: JSON.stringify({
+                            periode: this.batchPeriode,
+                            total_processed: totalProcessedNow,
+                            elapsed_seconds: Number(elapsed),
+                        }),
+                    });
+
+                    const sep = this.reloadUrl.includes('?') ? '&' : '?';
+                    window.location.href = this.reloadUrl + sep + 'batch_done=' + totalProcessedNow;
+                } catch (err) {
+                    this.isRunning = false;
+                    formEl.submit();
+                }
+            },
+            async poll() {
+                if (!this.statusUrl) return;
+                try {
+                    const res = await fetch(this.statusUrl, { headers: { 'Accept': 'application/json' } });
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    const doneNow = Number(data.processed_units || 0);
+                    this.unbilledCount = Math.max(0, this.initialUnbilled - doneNow);
+                    this.processedCount = this.initialProcessed + doneNow;
+                    this.updateBarPercent();
+                    if (Boolean(data.finished)) {
+                        this.isRunning = false;
+                        if (this.timer) {
+                            clearInterval(this.timer);
+                            this.timer = null;
+                        }
+                        const sep = this.reloadUrl.includes('?') ? '&' : '?';
+                        setTimeout(() => { window.location.href = this.reloadUrl + sep + 'batch_done=' + doneNow; }, 300);
+                    }
+                } catch (e) {}
+            },
+            init() {
+                if (this.batchId !== '' && this.statusUrl !== '') {
+                    this.poll();
+                    this.timer = setInterval(() => this.poll(), 1000);
+                }
+            }
+         }">
         <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-3">
             <div class="min-w-0">
                 <h3 class="text-sm font-bold text-[#0F172A] flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full shrink-0 {{ ($batchInfo['unbilled_count'] ?? 0) > 0 ? 'bg-[#2563EB] animate-pulse' : 'bg-[#16A34A]' }}"></span>
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" :class="unbilledCount > 0 ? 'bg-[#2563EB] animate-pulse' : 'bg-[#16A34A]'"></span>
                     <span>Pemrosesan Tagihan Massal (Batch)</span>
                 </h3>
-                <p class="text-xs text-[#64748B] mt-0.5">Antrean data meteran valid dari Petugas & hasil tinjauan Admin siap dieksekusi menjadi nota rekening</p>
+                <p class="text-xs text-[#64748B] mt-0.5" x-text="isRunning ? 'Sedang memproses tagihan secara bertahap...' : 'Antrean data meteran valid dari Petugas & hasil tinjauan Admin siap dieksekusi menjadi nota rekening'"></p>
             </div>
             <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0 self-start xl:self-auto">
-                @if(($batchInfo['unbilled_count'] ?? 0) > 0)
-                <span class="text-xs font-bold text-[#2563EB] font-mono inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span x-show="unbilledCount > 0" class="text-xs font-bold text-[#2563EB] font-mono inline-flex items-center gap-1.5 whitespace-nowrap">
                     <svg class="w-3.5 h-3.5 text-[#2563EB] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 0 1 0 3.75H5.625a1.875 1.875 0 0 1 0-3.75Z"/></svg>
-                    <span>{{ $batchInfo['unbilled_count'] }} / {{ $batchInfo['total_target'] }} Data Valid Siap Diproses</span>
+                    <span x-text="unbilledCount + ' / ' + totalTarget + ' Data Valid Siap Diproses'"></span>
                 </span>
-                @else
-                <span class="text-xs font-bold text-[#14532D] font-mono inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span x-show="unbilledCount <= 0" class="text-xs font-bold text-[#14532D] font-mono inline-flex items-center gap-1.5 whitespace-nowrap">
                     <svg class="w-3.5 h-3.5 text-[#16A34A] shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
                     <span>Antrean Kosong (0 Unit Siap Diproses)</span>
                 </span>
-                @endif
-                @if(($batchInfo['processed'] ?? 0) > 0)
-                <span class="text-xs font-extrabold text-[#0F172A] font-mono tabular-nums whitespace-nowrap">
-                    <span class="text-[#94A3B8] mr-2 font-normal">&bull;</span>{{ $batchInfo['processed'] }} / {{ $batchInfo['total_target'] }} Tagihan Terbit
+                <span x-show="processedCount > 0" class="text-xs font-extrabold text-[#0F172A] font-mono tabular-nums whitespace-nowrap">
+                    <span class="text-[#94A3B8] mr-2 font-normal">&bull;</span><span x-text="processedCount + ' / ' + totalTarget + ' Tagihan Terbit'"></span>
                 </span>
-                @endif
 
-                <form action="{{ route('admin.tagihan.batch') }}" method="POST" class="shrink-0">
+                <form action="{{ route('admin.tagihan.batch') }}" method="POST" @submit.prevent="startChunkedBatch($el)" class="shrink-0">
                     @csrf
                     <input type="hidden" name="periode" value="{{ $selectedPeriode ?: now()->format('Y-m') }}">
-                    <button type="submit" class="btn-cyan-cta px-4 py-2.5 text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer whitespace-nowrap">
+                    <button type="submit" :disabled="isRunning" class="btn-cyan-cta px-4 py-2.5 text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer whitespace-nowrap disabled:opacity-60">
                         <svg class="w-4 h-4 text-white shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/>
                         </svg>
-                        <span>Proses Tagihan (Batch)</span>
+                        <span x-text="isRunning ? 'Memproses...' : 'Proses Tagihan (Batch)'"></span>
                     </button>
                 </form>
             </div>
@@ -253,7 +340,7 @@
         {{-- PROGRESS BAR ANTREAN BATCH: BAR INI TERISI DARI DATA YANG SUDAH DIFOTO PETUGAS & VALID SERTA DATA FLAG YANG SUDAH DITINJAU --}}
         <div class="w-full h-3.5 bg-[#E2E8F0] rounded-full overflow-hidden p-0.5">
             <div class="h-full rounded-full transition-all duration-500 shadow-xs"
-                 style="width: {{ $batchInfo['percent'] }}%; background-color: {{ ($batchInfo['unbilled_count'] ?? 0) > 0 ? '#2563EB' : (($batchInfo['processed'] ?? 0) > 0 ? '#16A34A' : '#CBD5E1') }};">
+                 :style="'width: ' + percent + '%; background-color: ' + (unbilledCount > 0 ? '#2563EB' : (processedCount > 0 ? '#16A34A' : '#CBD5E1')) + ';'">
             </div>
         </div>
     </div>
