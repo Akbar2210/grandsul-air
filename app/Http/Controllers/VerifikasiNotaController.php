@@ -33,7 +33,7 @@ class VerifikasiNotaController extends Controller
                 'result' => [
                     'is_authentic' => false,
                     'status_label' => 'NOTA TIDAK VALID / PALSU',
-                    'reason' => 'Parameter verifikasi QR Code (hash SHA-256 dan tanda tangan RSA-2048) tidak lengkap atau tidak valid.',
+                    'reason' => 'Parameter URL QR tidak valid. Parameter verifikasi QR Code (hash SHA-256 dan tanda tangan RSA-2048) tidak lengkap atau tidak valid.',
                     'checks' => [
                         'terdaftar_di_sistem' => false,
                         'tanda_tangan_cocok' => false,

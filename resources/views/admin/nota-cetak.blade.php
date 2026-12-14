@@ -225,6 +225,11 @@
             <div class="text-center py-1.5">
                 <p class="text-[11.5px] font-bold tracking-widest uppercase text-[#0F172A]">REKENING AIR SUMUR BOR</p>
                 <p class="text-[11px] font-bold tracking-wider uppercase text-[#0F172A]">BULAN {{ $periodeLabel }}</p>
+                @if(! $isLunas)
+                    <span class="inline-block mt-1 px-2.5 py-0.5 rounded bg-white border border-[#DC2626] text-[9.5px] font-extrabold tracking-widest uppercase text-[#DC2626]">
+                        BELUM DIBAYAR — PRATINJAU (TIDAK DAPAT DICETAK)
+                    </span>
+                @endif
             </div>
 
             {{-- 2. TABEL IDENTITAS PELANGGAN --}}
@@ -370,6 +375,13 @@
                             </tr>
                         </tbody>
                     </table>
+
+                    @if(! empty($hashSha256))
+                        <div class="mt-2.5 pt-1.5 border-t border-dashed border-[#CBD5E1] text-[8.5px] leading-snug text-[#475569]">
+                            <span class="font-bold uppercase tracking-wider text-[#334155] block">Sidik Jari SHA-256:</span>
+                            <span id="nota-sha256-hash" class="font-mono break-all select-all text-[#0F172A]">{{ $hashSha256 }}</span>
+                        </div>
+                    @endif
                 </div>
 
             </div>

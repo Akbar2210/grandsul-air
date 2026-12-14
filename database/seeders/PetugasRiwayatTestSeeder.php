@@ -55,29 +55,31 @@ class PetugasRiwayatTestSeeder extends Seeder
         );
 
         if ($petugas1) {
-            BacaanMeter::query()->updateOrCreate(
-                [
-                    'unit_id' => $unitA12->id,
-                    'bulan' => 11,
-                    'tahun' => 2026,
-                ],
-                [
-                    'user_id' => $petugas1->id,
-                    'foto_meter' => 'meter-photos/sample-meter-a12.jpg',
-                    'angka_meter_bulanlalu' => 4206,
-                    'angka_meter' => 4224,
-                    'latitude' => -4.007468,
-                    'longitude' => 119.661131,
-                    'status_verifikasi' => 'valid',
-                    'gps_unverified' => false,
-                    'confidence_score' => 98.5,
-                    'is_ocr_corrected' => false,
-                    'catatan_anomali' => 'SN: WM-0091823',
-                    'alasan_penolakan' => null,
-                    'created_at' => $now->copy()->addMinutes(5),
-                    'updated_at' => $now->copy()->addMinutes(5),
-                ]
-            );
+            foreach ([[11, 2026], [$now->month, $now->year]] as [$bulan, $tahun]) {
+                BacaanMeter::query()->updateOrCreate(
+                    [
+                        'unit_id' => $unitA12->id,
+                        'bulan' => $bulan,
+                        'tahun' => $tahun,
+                    ],
+                    [
+                        'user_id' => $petugas1->id,
+                        'foto_meter' => 'meter-photos/sample-meter-a12.jpg',
+                        'angka_meter_bulanlalu' => 4206,
+                        'angka_meter' => 4224,
+                        'latitude' => -4.007468,
+                        'longitude' => 119.661131,
+                        'status_verifikasi' => 'valid',
+                        'gps_unverified' => false,
+                        'confidence_score' => 98.5,
+                        'is_ocr_corrected' => false,
+                        'catatan_anomali' => 'SN: WM-0091823',
+                        'alasan_penolakan' => null,
+                        'created_at' => $now->copy()->addMinutes(5),
+                        'updated_at' => $now->copy()->addMinutes(5),
+                    ]
+                );
+            }
         }
 
         // 2. Data Uji TC_045 (IDOR 403): Catatan milik petugas lain (petugas2@grandsul.web.id)

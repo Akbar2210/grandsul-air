@@ -7,84 +7,84 @@
 @section('content')
 <div class="space-y-5">
 
-    {{-- ==================== BARIS 1: 4 KARTU STATISTIK (BENTUK ASLI DIPERTAHANKAN) ==================== --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+    {{-- ==================== BARIS 1: 4 KARTU STATISTIK (RESPONSIF) ==================== --}}
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
 
         {{-- 1. Total Unit --}}
-        <div class="bg-white border border-[#CBD5E1] rounded-xl p-5 sm:p-5.5 shadow-sm hover:shadow-md transition-all duration-200 card-lift flex flex-col justify-between">
+        <div class="min-w-0 bg-white border border-[#CBD5E1] rounded-xl p-5 shadow-sm hover:shadow-md transition-all duration-200 card-lift flex flex-col justify-between">
             <div>
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-bold text-[#0F172A] uppercase tracking-wider">TOTAL UNIT HUNIAN</span>
-                    <svg class="w-6 h-6 text-[#334155]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <svg class="w-6 h-6 text-[#334155] shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21"/>
                     </svg>
                 </div>
-                <div class="mt-3.5 flex items-baseline gap-2">
+                <div class="mt-3.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <h3 class="text-3xl font-extrabold text-[#0F172A] font-mono tabular-nums tracking-tight leading-none">{{ number_format($totalUnit) }}</h3>
                     <span class="text-sm font-semibold text-[#475569]">Unit Rumah</span>
                 </div>
             </div>
-            <div class="mt-4 pt-3.5 border-t border-[#F1F5F9] flex items-center justify-between text-xs">
+            <div class="mt-4 pt-3.5 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
                 <span class="font-bold text-[#0F172A]">{{ $persenAktif }}% Aktif</span>
                 <span class="font-semibold text-[#475569]">{{ number_format($unitAktif) }} Unit Dihuni</span>
             </div>
         </div>
 
         {{-- 2. Pembacaan Masuk --}}
-        <div class="bg-white border border-[#CBD5E1] rounded-xl p-5 sm:p-5.5 shadow-sm hover:shadow-md transition-all duration-200 card-lift flex flex-col justify-between">
+        <div class="min-w-0 bg-white border border-[#CBD5E1] rounded-xl p-5 shadow-sm hover:shadow-md transition-all duration-200 card-lift flex flex-col justify-between">
             <div>
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-bold text-[#0F172A] uppercase tracking-wider">PEMBACAAN MASUK</span>
-                    <svg class="w-6 h-6 text-[#334155]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <svg class="w-6 h-6 text-[#334155] shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
                     </svg>
                 </div>
-                <div class="mt-3.5 flex items-baseline gap-2">
+                <div class="mt-3.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <h3 class="text-3xl font-extrabold text-[#0F172A] font-mono tabular-nums tracking-tight leading-none">{{ $totalBacaanBulanIni }}</h3>
                     <span class="text-sm font-semibold text-[#475569] font-mono tabular-nums">/ {{ $totalUnit }} Unit</span>
                 </div>
             </div>
-            <div class="mt-4 pt-3.5 border-t border-[#F1F5F9] flex items-center justify-between text-xs">
+            <div class="mt-4 pt-3.5 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
                 <span class="font-bold text-[#0F172A] font-mono tabular-nums">{{ $progresPembacaan }}% Selesai</span>
                 <span class="font-semibold text-[#475569] font-mono tabular-nums">{{ $totalUnit - $totalBacaanBulanIni }} Sisa Unit</span>
             </div>
         </div>
 
         {{-- 3. Data Ter-flag (Anomali) --}}
-        <div class="bg-white border border-[#CBD5E1] rounded-xl p-5 sm:p-5.5 shadow-sm hover:shadow-md transition-all duration-200 card-lift flex flex-col justify-between">
+        <div class="min-w-0 bg-white border border-[#CBD5E1] rounded-xl p-5 shadow-sm hover:shadow-md transition-all duration-200 card-lift flex flex-col justify-between">
             <div>
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-bold text-[#0F172A] uppercase tracking-wider">DATA TER-FLAG</span>
-                    <svg class="w-5 h-5 text-[#334155]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <svg class="w-5 h-5 text-[#334155] shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v1.5M3 21v-6m0 0 2.77-.693a9 9 0 0 1 6.208.682l.108.054a9 9 0 0 0 6.086.71l3.114-.732a48.524 48.524 0 0 1-.005-10.499l-3.11.732a9 9 0 0 1-6.085-.711l-.108-.054a9 9 0 0 0-6.208-.682L3 4.5M3 15V4.5"/>
                     </svg>
                 </div>
-                <div class="mt-3.5 flex items-baseline gap-2">
+                <div class="mt-3.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <h3 class="text-3xl font-extrabold text-[#0F172A] font-mono tabular-nums tracking-tight leading-none">{{ $totalTerflag }}</h3>
                     <span class="text-sm font-semibold text-[#475569]">Unit Anomali</span>
                 </div>
             </div>
-            <div class="mt-4 pt-3.5 border-t border-[#F1F5F9] flex items-center justify-between text-xs">
+            <div class="mt-4 pt-3.5 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
                 <span class="font-bold text-[#0F172A]">Perlu Ditinjau</span>
                 <a href="{{ route('admin.terflag') }}" class="font-bold text-[#2563EB] hover:underline">Tinjau</a>
             </div>
         </div>
 
         {{-- 4. Tagihan Belum Lunas --}}
-        <div class="bg-white border border-[#CBD5E1] rounded-xl p-5 sm:p-5.5 shadow-sm hover:shadow-md transition-all duration-200 card-lift flex flex-col justify-between">
+        <div class="min-w-0 bg-white border border-[#CBD5E1] rounded-xl p-5 shadow-sm hover:shadow-md transition-all duration-200 card-lift flex flex-col justify-between">
             <div>
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-bold text-[#0F172A] uppercase tracking-wider">TAGIHAN TERTUNDA</span>
-                    <svg class="w-6 h-6 text-[#334155]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <svg class="w-6 h-6 text-[#334155] shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/>
                     </svg>
                 </div>
-                <div class="mt-3.5 flex items-baseline gap-2">
+                <div class="mt-3.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <h3 class="text-3xl font-extrabold text-[#0F172A] font-mono tabular-nums tracking-tight leading-none">{{ $tagihanBelumLunasCount }}</h3>
                     <span class="text-sm font-semibold text-[#475569]">Tagihan Warga</span>
                 </div>
             </div>
-            <div class="mt-4 pt-3.5 border-t border-[#F1F5F9] flex items-center justify-between text-xs">
+            <div class="mt-4 pt-3.5 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
                 <span class="font-bold text-[#0F172A] font-mono tabular-nums">Rp {{ number_format($nominalBelumLunas, 0, ',', '.') }}</span>
                 <a href="{{ route('admin.tagihan') }}" class="font-bold text-[#2563EB] hover:underline">Kelola</a>
             </div>
@@ -92,11 +92,11 @@
 
     </div>
 
-    {{-- ==================== BARIS 2: DONUT CHART & WATER USAGE SPLINE (BENTUK ASLI DIPERTAHANKAN) ==================== --}}
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    {{-- ==================== BARIS 2: DONUT CHART & WATER USAGE SPLINE (RESPONSIF) ==================== --}}
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6">
 
-        {{-- KIRI (5 KOLOM): Statistik Tagihan Bulanan (Donut + Progress Detail) --}}
-        <div class="lg:col-span-5 bg-white border border-[#CBD5E1] rounded-xl p-6 shadow-sm card-lift flex flex-col justify-between">
+        {{-- KIRI (5 KOLOM DI >= XL): Statistik Tagihan Bulanan (Donut + Progress Detail) --}}
+        <div class="xl:col-span-5 min-w-0 bg-white border border-[#CBD5E1] rounded-xl p-5 sm:p-6 shadow-sm card-lift flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="flex items-center justify-between mb-4 pb-3 border-b border-[#F1F5F9]">
                     <h2 class="text-sm font-bold text-[#0F172A]">Statistik Tagihan Bulanan</h2>
@@ -141,8 +141,8 @@
                         $seps[] = ['angle' => (($fracNavy + $fracBelum) * 2 * pi()) - (pi() / 2), 'delay' => '0.92s'];
                     }
                 @endphp
-                <div class="flex flex-col sm:flex-row items-center justify-between gap-6 py-2">
-                    <div class="relative w-44 h-44 flex items-center justify-center flex-shrink-0">
+                <div class="flex flex-col sm:flex-row xl:flex-col 2xl:flex-row items-center justify-center 2xl:justify-between gap-5 py-2">
+                    <div class="relative w-40 h-40 sm:w-44 sm:h-44 flex items-center justify-center shrink-0">
                         <svg class="w-full h-full" viewBox="0 0 100 100">
                             <circle cx="50" cy="50" r="37" fill="transparent" stroke="#F1F5F9" stroke-width="12"></circle>
 
@@ -180,14 +180,14 @@
                         </div>
                     </div>
 
-                    <div class="space-y-5 w-full sm:flex-1 pl-0 sm:pl-1">
+                    <div class="space-y-4 w-full sm:flex-1 xl:flex-none 2xl:flex-1 min-w-0">
                         <div>
-                            <div class="flex items-center justify-between text-xs mb-1.5">
-                                <div class="flex items-center gap-2 font-semibold text-[#0F172A]">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-[#0F172A]"></span>
-                                    <span class="text-sm font-semibold">Lunas</span>
+                            <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
+                                <div class="flex items-center gap-2 font-semibold text-[#0F172A] min-w-0">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-[#0F172A] shrink-0"></span>
+                                    <span class="text-sm font-semibold truncate">Lunas</span>
                                 </div>
-                                <span class="text-sm font-bold text-[#0F172A] font-mono tabular-nums">{{ $tagihanLunasCount }} <span class="text-xs font-semibold text-[#475569]">({{ $persenLunas }}%)</span></span>
+                                <span class="text-sm font-bold text-[#0F172A] font-mono tabular-nums whitespace-nowrap shrink-0">{{ $tagihanLunasCount }} <span class="text-xs font-semibold text-[#475569]">({{ $persenLunas }}%)</span></span>
                             </div>
                             <div class="w-full bg-[#E2E8F0] rounded-full h-2.5 overflow-hidden">
                                 <div class="bg-[#0F172A] h-2.5 rounded-full" style="width: {{ $persenLunas }}%"></div>
@@ -195,12 +195,12 @@
                         </div>
 
                         <div>
-                            <div class="flex items-center justify-between text-xs mb-1.5">
-                                <div class="flex items-center gap-2 font-semibold text-[#0F172A]">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-[#2563EB]"></span>
-                                    <span class="text-sm font-semibold">Belum Lunas</span>
+                            <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
+                                <div class="flex items-center gap-2 font-semibold text-[#0F172A] min-w-0">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-[#2563EB] shrink-0"></span>
+                                    <span class="text-sm font-semibold truncate">Belum Lunas</span>
                                 </div>
-                                <span class="text-sm font-bold text-[#0F172A] font-mono tabular-nums">{{ $tagihanBelumLunasCount }} <span class="text-xs font-semibold text-[#475569]">({{ $persenBelumLunas }}%)</span></span>
+                                <span class="text-sm font-bold text-[#0F172A] font-mono tabular-nums whitespace-nowrap shrink-0">{{ $tagihanBelumLunasCount }} <span class="text-xs font-semibold text-[#475569]">({{ $persenBelumLunas }}%)</span></span>
                             </div>
                             <div class="w-full bg-[#E2E8F0] rounded-full h-2.5 overflow-hidden">
                                 <div class="bg-[#2563EB] h-2.5 rounded-full" style="width: {{ $persenBelumLunas }}%"></div>
@@ -208,12 +208,12 @@
                         </div>
 
                         <div>
-                            <div class="flex items-center justify-between text-xs mb-1.5">
-                                <div class="flex items-center gap-2 font-semibold text-[#0F172A]">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-[#64748B]"></span>
-                                    <span class="text-sm font-semibold">Perlu Review</span>
+                            <div class="flex items-center justify-between gap-2 text-xs mb-1.5">
+                                <div class="flex items-center gap-2 font-semibold text-[#0F172A] min-w-0">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-[#64748B] shrink-0"></span>
+                                    <span class="text-sm font-semibold truncate">Perlu Review</span>
                                 </div>
-                                <span class="text-sm font-bold text-[#0F172A] font-mono tabular-nums">{{ $totalTerflag }} <span class="text-xs font-semibold text-[#475569]">({{ $persenTerflag }}%)</span></span>
+                                <span class="text-sm font-bold text-[#0F172A] font-mono tabular-nums whitespace-nowrap shrink-0">{{ $totalTerflag }} <span class="text-xs font-semibold text-[#475569]">({{ $persenTerflag }}%)</span></span>
                             </div>
                             <div class="w-full bg-[#E2E8F0] rounded-full h-2.5 overflow-hidden">
                                 <div class="bg-[#64748B] h-2.5 rounded-full" style="width: {{ $persenTerflag }}%"></div>
@@ -223,26 +223,26 @@
                 </div>
             </div>
 
-            <div class="mt-5 pt-4 border-t border-[#F1F5F9] grid grid-cols-2 gap-4 text-xs">
-                <div>
+            <div class="mt-5 pt-4 border-t border-[#F1F5F9] grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div class="min-w-0">
                     <span class="text-[11px] text-[#0F172A] block font-bold uppercase tracking-wider">Total Nilai Tagihan</span>
                     <span class="text-base font-bold text-[#0F172A] font-mono tabular-nums mt-0.5 block">Rp {{ number_format($totalNilaiTagihan, 0, ',', '.') }}</span>
                 </div>
-                <div>
+                <div class="min-w-0">
                     <span class="text-[11px] text-[#0F172A] block font-bold uppercase tracking-wider">Efisiensi Koleksi</span>
                     <span class="text-base font-bold text-[#0F172A] font-mono tabular-nums mt-0.5 block">{{ $efisiensiKoleksi }}% <span class="text-xs font-sans font-semibold text-[#16A34A]">(Terverifikasi)</span></span>
                 </div>
             </div>
         </div>
 
-        {{-- KANAN (7 KOLOM): Water Analytics Line Chart --}}
-        <div class="lg:col-span-7 bg-white border border-[#CBD5E1] rounded-xl p-6 shadow-sm card-lift flex flex-col justify-between">
+        {{-- KANAN (7 KOLOM DI >= XL): Water Analytics Line Chart --}}
+        <div class="xl:col-span-7 min-w-0 bg-white border border-[#CBD5E1] rounded-xl p-5 sm:p-6 shadow-sm card-lift flex flex-col justify-between overflow-hidden">
             <div>
                 <div class="mb-3 pb-3 border-b border-[#F1F5F9]">
                     <h2 class="text-sm font-bold text-[#0F172A]">Tren Pemakaian Air (m³)</h2>
                 </div>
 
-                <div class="grid grid-cols-3 gap-4 mb-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-4">
                     <div>
                         <span class="text-[11px] text-[#0F172A] block font-bold uppercase tracking-wider">Volume Bulan Ini</span>
                         <span class="text-lg font-bold text-[#0F172A] font-mono tabular-nums mt-0.5 block">{{ number_format($volumeBulanIni, 0, ',', '.') }} <span class="text-xs font-medium text-[#475569]">m³</span></span>

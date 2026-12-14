@@ -157,6 +157,125 @@ class BatchTagihanService
     }
 
     /**
+     * Ambil daftar ID bacaan meteran valid pada periode target yang belum memiliki tagihan.
+     *
+     * @return array{
+     *     periode: string,
+     *     existing_bills_count: int,
+     *     pending_bacaan_ids: array<int, int>
+     * }
+     */
+    public function getPendingBacaanIdsForPeriode(?string $periode = null): array
+    {
+        $targetPeriode = ($periode !== null && preg_match('/^\d{4}-\d{2}$/', $periode) === 1)
+            ? $periode
+            : now()->format('Y-m');
+
+        [$targetYear, $targetMonth] = array_map('intval', explode('-', $targetPeriode));
+
+        $billedUnitIds = Tagihan::query()
+            ->where('priode', $targetPeriode)
+            ->pluck('unit_id')
+            ->all();
+
+        $pendingBacaanIds = BacaanMeter::query()
+            ->where('bulan', $targetMonth)
+            ->where('tahun', $targetYear)
+            ->where('status_verifikasi', 'valid')
+            ->when(! empty($billedUnitIds), fn ($q) => $q->whereNotIn('unit_id', $billedUnitIds))
+            ->orderBy('id')
+            ->get(['id', 'unit_id'])
+            ->unique('unit_id')
+            ->pluck('id')
+            ->map(fn ($id): int => (int) $id)
+            ->values()
+            ->all();
+
+        return [
+            'periode' => $targetPeriode,
+            'existing_bills_count' => count($billedUnitIds),
+            'pending_bacaan_ids' => $pendingBacaanIds,
+        ];
+    }
+
+    /**
+     * Memproses satu chunk ID bacaan meteran menjadi tagihan secara idempoten (untuk Laravel Queue Batch).
+     *
+     * @param  array<int, int>  $bacaanIds
+     */
+    public function processBacaanChunk(string $periode, array $bacaanIds): int
+    {
+        if (empty($bacaanIds) || preg_match('/^\d{4}-\d{2}$/', $periode) !== 1) {
+            return 0;
+        }
+
+        [$targetYear, $targetMonth] = array_map('intval', explode('-', $periode));
+        $periodeDate = Carbon::createFromDate($targetYear, $targetMonth, 1);
+
+        $bacaans = BacaanMeter::query()
+            ->whereIn('id', $bacaanIds)
+            ->where('status_verifikasi', 'valid')
+            ->orderBy('id')
+            ->get()
+            ->unique('unit_id')
+            ->values();
+
+        if ($bacaans->isEmpty()) {
+            return 0;
+        }
+
+        $unitIds = $bacaans->pluck('unit_id')->all();
+        $alreadyBilledUnitIds = Tagihan::query()
+            ->where('priode', $periode)
+            ->whereIn('unit_id', $unitIds)
+            ->pluck('unit_id')
+            ->all();
+
+        $now = now();
+        $tglTerbit = $periodeDate->copy()->startOfMonth()->toDateString();
+        $tglJatuhTempo = $periodeDate->copy()->day(20)->toDateString();
+        $tiers = $this->loadTarifTiers();
+        $rowsToInsert = [];
+
+        foreach ($bacaans as $bacaan) {
+            if (in_array($bacaan->unit_id, $alreadyBilledUnitIds, true)) {
+                continue;
+            }
+
+            $isStandAwal = ((float) $bacaan->angka_meter_bulanlalu <= 0);
+            $volume = $isStandAwal ? 0 : max(0, (int) $bacaan->angka_meter - (int) $bacaan->angka_meter_bulanlalu);
+            $kalkulasi = $this->hitungTagihanProgresif($volume, $tiers);
+
+            $rowsToInsert[] = [
+                'unit_id' => $bacaan->unit_id,
+                'bacaan_meter_id' => $bacaan->id,
+                'tarif_id' => $kalkulasi['tarif_utama_id'],
+                'priode' => $periode,
+                'volume_pemakaian' => $kalkulasi['volume_total'],
+                'denda' => 0,
+                'biaya_admin' => $kalkulasi['biaya_admin'],
+                'jumlah_tunggakan' => 0,
+                'total_tagihan' => $kalkulasi['total_tagihan'],
+                'status_bayar' => 'belum_lunas',
+                'tgl_terbit' => $tglTerbit,
+                'tgl_jatuh_tempo' => $tglJatuhTempo,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        if (empty($rowsToInsert)) {
+            return 0;
+        }
+
+        DB::transaction(function () use ($rowsToInsert): void {
+            Tagihan::query()->insert($rowsToInsert);
+        });
+
+        return count($rowsToInsert);
+    }
+
+    /**
      * FUNGSI: Membuat tagihan untuk satu unit meteran tertentu.
      * PENJELASAN UNTUK SIDANG:
      * Digunakan saat ada data anomali (ter-flag) yang sudah selesai ditinjau dan divalidasi oleh Admin,

@@ -109,8 +109,165 @@
             </div>
         @endif
 
+        {{-- Tombol Coba Periksa Lagi + Pemindai QR Inline (Kamera & Input Tautan) --}}
+        <div class="bg-white rounded-2xl border border-[#CBD5E1] p-4 space-y-3 shadow-xs">
+            <button type="button"
+                    id="btn-coba-periksa-lagi"
+                    class="w-full py-2.5 px-4 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                <svg class="w-4 h-4 text-[#00F2FE]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 14.625h2.25v2.25H13.5v-2.25zm4.5 0h2.25v2.25H18v-2.25zm-4.5 4.5h2.25v2.25H13.5v-2.25zm4.5 0h2.25v2.25H18v-2.25z"/>
+                </svg>
+                <span>{{ $ok ? 'Pindai Nota Lain' : 'Coba Periksa Lagi' }}</span>
+            </button>
+
+            <div id="qr-scanner-panel" class="hidden space-y-3 pt-2 border-t border-[#E2E8F0]">
+                <div class="relative rounded-xl overflow-hidden bg-[#0F172A] aspect-square max-h-64 mx-auto flex items-center justify-center">
+                    <video id="qr-video" class="w-full h-full object-cover hidden" playsinline muted></video>
+                    <p id="qr-camera-status" class="text-[11px] text-[#CBD5E1] text-center px-4">
+                        Menyiapkan kamera untuk memindai QR Code nota...
+                    </p>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                    <button type="button" id="btn-stop-camera"
+                            class="px-3 py-1.5 rounded-lg border border-[#CBD5E1] text-[11px] font-semibold text-[#475569] hover:text-[#0F172A] cursor-pointer">
+                        Tutup Kamera
+                    </button>
+                    <span class="text-[10px] text-[#64748B]">Arahkan ke QR Code pada nota air</span>
+                </div>
+
+                <form id="manual-qr-form" class="pt-2 border-t border-dashed border-[#CBD5E1] space-y-1.5">
+                    <label for="manual-qr-url" class="block text-[11px] font-bold text-[#334155]">
+                        Atau tempel tautan QR Nota:
+                    </label>
+                    <div class="flex gap-1.5">
+                        <input id="manual-qr-url" type="text"
+                               placeholder="https://grandsul-air.web.id/verifikasi-nota?id=..."
+                               class="flex-1 px-3 py-2 rounded-lg border border-[#CBD5E1] text-[11px] text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]">
+                        <button type="submit"
+                                class="px-3 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-bold cursor-pointer">
+                            Periksa
+                        </button>
+                    </div>
+                    <p id="manual-qr-error" class="hidden text-[10px] font-semibold text-[#DC2626]"></p>
+                </form>
+            </div>
+        </div>
+
         <p class="text-center text-[10px] text-[#94A3B8] mt-auto">Diverifikasi otomatis oleh server pengelola • {{ now()->translatedFormat('d M Y H:i') }}</p>
     </div>
+
+    <script>
+        (function () {
+            const toggleBtn = document.getElementById('btn-coba-periksa-lagi');
+            const panel = document.getElementById('qr-scanner-panel');
+            const video = document.getElementById('qr-video');
+            const statusText = document.getElementById('qr-camera-status');
+            const stopBtn = document.getElementById('btn-stop-camera');
+            const manualForm = document.getElementById('manual-qr-form');
+            const manualInput = document.getElementById('manual-qr-url');
+            const manualError = document.getElementById('manual-qr-error');
+
+            let mediaStream = null;
+            let scanTimer = null;
+
+            function stopCamera() {
+                if (scanTimer) {
+                    clearInterval(scanTimer);
+                    scanTimer = null;
+                }
+                if (mediaStream) {
+                    mediaStream.getTracks().forEach((t) => t.stop());
+                    mediaStream = null;
+                }
+                video.srcObject = null;
+                video.classList.add('hidden');
+                statusText.classList.remove('hidden');
+            }
+
+            function navigateToVerifiedUrl(rawValue) {
+                try {
+                    const parsed = new URL(rawValue.trim(), window.location.origin);
+                    if (!parsed.pathname.endsWith('/verifikasi-nota')) {
+                        return false;
+                    }
+                    stopCamera();
+                    window.location.href = '/verifikasi-nota' + parsed.search;
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            async function startCamera() {
+                statusText.textContent = 'Meminta izin kamera...';
+                statusText.classList.remove('hidden');
+
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    statusText.textContent = 'Kamera tidak tersedia di browser ini. Silakan tempel tautan QR Nota di bawah.';
+                    return;
+                }
+
+                try {
+                    mediaStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: 'environment' } },
+                        audio: false,
+                    });
+                    video.srcObject = mediaStream;
+                    await video.play();
+                    video.classList.remove('hidden');
+                    statusText.classList.add('hidden');
+
+                    if ('BarcodeDetector' in window) {
+                        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+                        scanTimer = setInterval(async () => {
+                            if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
+                            try {
+                                const barcodes = await detector.detect(video);
+                                for (const code of barcodes) {
+                                    if (code.rawValue && navigateToVerifiedUrl(code.rawValue)) {
+                                        return;
+                                    }
+                                }
+                            } catch (err) {}
+                        }, 350);
+                    } else {
+                        statusText.textContent = 'Browser ini belum mendukung deteksi QR otomatis. Gunakan kamera HP atau tempel tautan QR di bawah.';
+                        statusText.classList.remove('hidden');
+                    }
+                } catch (err) {
+                    statusText.textContent = 'Izin kamera ditolak atau tidak ditemukan. Silakan tempel tautan QR Nota di bawah.';
+                    statusText.classList.remove('hidden');
+                }
+            }
+
+            toggleBtn.addEventListener('click', () => {
+                const isHidden = panel.classList.contains('hidden');
+                if (isHidden) {
+                    panel.classList.remove('hidden');
+                    startCamera();
+                } else {
+                    stopCamera();
+                    panel.classList.add('hidden');
+                }
+            });
+
+            stopBtn.addEventListener('click', () => {
+                stopCamera();
+                panel.classList.add('hidden');
+            });
+
+            manualForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                manualError.classList.add('hidden');
+                if (!navigateToVerifiedUrl(manualInput.value)) {
+                    manualError.textContent = 'Tautan tidak mengarah ke halaman /verifikasi-nota yang valid.';
+                    manualError.classList.remove('hidden');
+                }
+            });
+        })();
+    </script>
 </body>
 </html>
 

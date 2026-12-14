@@ -228,7 +228,7 @@
                 </a>
             </div>
 
-            <form action="{{ route('admin.pembayaran.store') }}" method="POST" class="px-6 pt-2 pb-5 space-y-3.5 text-xs">
+            <form action="{{ route('admin.pembayaran.store') }}" method="POST" enctype="multipart/form-data" class="px-6 pt-2 pb-5 space-y-3.5 text-xs">
                 @csrf
 
                 <input type="hidden" name="tagihan_id" :value="primaryTagihanId">
@@ -411,6 +411,20 @@
                         </button>
                     </div>
                     <input type="hidden" name="metode_bayar" :value="metode">
+                </div>
+
+                <div x-show="metode === 'Transfer'" x-cloak class="space-y-1.5">
+                    <label for="bukti_transfer" class="block text-[11px] font-bold text-[#334155]">
+                        Bukti Transfer Bank <span class="font-normal text-[#64748B]">(Opsional — JPG/PNG maks. 2 MB)</span>
+                    </label>
+                    <input id="bukti_transfer"
+                           type="file"
+                           name="bukti_transfer"
+                           accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+                           class="block w-full text-xs text-[#334155] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#F1F5F9] file:text-[#0F172A] hover:file:bg-[#E2E8F0] border border-[#CBD5E1] rounded-xl p-1.5 bg-white">
+                    @error('bukti_transfer')
+                        <p class="text-[11px] font-semibold text-[#DC2626]">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="pt-2">
@@ -617,8 +631,8 @@
                         @if(count($notaPrompt['notas']) === 1)
                             @php $singleNota = $notaPrompt['notas'][0]; @endphp
                             <div class="flex flex-col gap-2">
-                                <a href="{{ $singleNota['url'] }}?format=pdf"
-                                   target="_blank"
+                                <a href="{{ $singleNota['url'] }}?format=pdf&download=1"
+                                   download
                                    @click="open = false"
                                    class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold shadow-xs transition-colors">
                                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -645,8 +659,8 @@
                                 <p class="text-[11px] font-bold uppercase tracking-wider text-[#475569]">Pilih Nota PDF Periode yang Ingin Dicetak:</p>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                     @foreach($notaPrompt['notas'] as $itemNota)
-                                        <a href="{{ $itemNota['url'] }}?format=pdf"
-                                           target="_blank"
+                                        <a href="{{ $itemNota['url'] }}?format=pdf&download=1"
+                                           download
                                            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-xs font-bold shadow-xs transition-colors whitespace-nowrap">
                                             <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/>

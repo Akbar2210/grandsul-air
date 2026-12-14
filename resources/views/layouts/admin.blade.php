@@ -509,12 +509,26 @@
                 @endif
 
                 @if(session('error'))
-                <div class="mb-3 px-4 py-3 bg-white border border-[#E2E8F0] rounded-xl text-sm flex items-center justify-between shadow-xs">
-                    <div class="flex items-center gap-2.5 text-[#0F172A] font-medium">
+                <div class="mb-3 px-4 py-3 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-sm flex items-center justify-between shadow-xs">
+                    <div class="flex items-center gap-2.5 text-[#991B1B] font-medium">
                         <svg class="w-5 h-5 text-[#EF4444] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
                         <span>{{ session('error') }}</span>
                     </div>
-                    <span class="text-xs px-2.5 py-0.5 rounded-md bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] font-semibold">Gagal</span>
+                    <span class="text-xs px-2.5 py-0.5 rounded-md bg-white border border-[#FECACA] text-[#B91C1C] font-semibold">Gagal</span>
+                </div>
+                @endif
+
+                @if(! old('_profile_modal') && $errors->any())
+                <div class="mb-3 px-4 py-3 bg-[#FEF2F2] border border-[#FECACA] rounded-xl text-sm flex items-start justify-between gap-3 shadow-xs">
+                    <div class="flex items-start gap-2.5 text-[#991B1B] font-medium">
+                        <svg class="w-5 h-5 text-[#EF4444] shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+                        <ul class="space-y-0.5">
+                            @foreach($errors->all() as $errorMessage)
+                                <li>{{ $errorMessage }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                    <span class="text-xs px-2.5 py-0.5 rounded-md bg-white border border-[#FECACA] text-[#B91C1C] font-semibold shrink-0">Validasi</span>
                 </div>
                 @endif
 

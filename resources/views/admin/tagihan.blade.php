@@ -105,6 +105,63 @@
      @open-manual-tagihan-modal.window="manualModalOpen = true"
      @keydown.escape.window="manualModalOpen = false">
 
+    @php
+        $activeBatchId = (string) (request()->query('batch_id') ?: session('active_batch_id', ''));
+    @endphp
+    @if($activeBatchId !== '')
+        <div class="bg-[#EFF6FF] border border-[#93C5FD] rounded-xl p-4 sm:p-5 shadow-xs space-y-2.5"
+             x-data="{
+                batchId: '{{ $activeBatchId }}',
+                statusUrl: '{{ route('admin.tagihan.batch-status', ['batchId' => $activeBatchId]) }}',
+                progress: 0,
+                processedUnits: 0,
+                totalUnits: 0,
+                finished: false,
+                failedJobs: 0,
+                timer: null,
+                async poll() {
+                    try {
+                        const res = await fetch(this.statusUrl, { headers: { 'Accept': 'application/json' } });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        this.progress = Number(data.progress || 0);
+                        this.processedUnits = Number(data.processed_units || 0);
+                        this.totalUnits = Number(data.total_units || 0);
+                        this.finished = Boolean(data.finished);
+                        this.failedJobs = Number(data.failed_jobs || 0);
+                        if (this.finished && this.timer) {
+                            clearInterval(this.timer);
+                            this.timer = null;
+                        }
+                    } catch (e) {}
+                },
+                init() {
+                    this.poll();
+                    this.timer = setInterval(() => this.poll(), 1500);
+                }
+             }">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full" :class="finished ? 'bg-[#16A34A]' : 'bg-[#2563EB] animate-pulse'"></span>
+                    <span class="text-xs sm:text-sm font-bold text-[#0F172A]">
+                        Job batch berjalan di latar belakang (Laravel Queue)
+                    </span>
+                </div>
+                <span class="text-xs font-mono font-bold text-[#1D4ED8]" x-text="processedUnits + '/' + totalUnits + ' unit (' + progress + '%)'"></span>
+            </div>
+            <div class="w-full h-2.5 bg-white rounded-full overflow-hidden border border-[#BFDBFE]">
+                <div class="h-full transition-all duration-300 rounded-full"
+                     :class="finished ? 'bg-[#16A34A]' : 'bg-[#2563EB]'"
+                     :style="'width: ' + progress + '%'"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-[#334155]">
+                <span x-text="finished ? 'Seluruh tagihan batch selesai diproses di latar belakang.' : 'Memproses tagihan secara asinkron per chunk (50 unit/job)...'"></span>
+                <a x-show="finished" href="{{ route('admin.tagihan', ['periode' => $selectedPeriode ?? request('periode')]) }}"
+                   class="font-bold text-[#2563EB] hover:underline">Muat Ulang Tabel</a>
+            </div>
+        </div>
+    @endif
+
     {{-- ==================== FILTER BAR (PERIODE, BLOK & PENCARIAN) ==================== --}}
     <div class="bg-white rounded-xl border border-[#CBD5E1] p-4 sm:p-5 shadow-sm space-y-3.5">
         <div class="pb-2.5 border-b border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
@@ -310,9 +367,9 @@
                                 </svg>
                                 <span>Cetak Nota</span>
                             </a>
-                            <a href="{{ route('admin.tagihan.nota', ['id' => $t->id, 'format' => 'pdf']) }}"
-                               target="_blank"
-                               title="Cetak Nota PDF (DomPDF)"
+                            <a href="{{ route('admin.tagihan.nota', ['id' => $t->id, 'format' => 'pdf', 'download' => 1]) }}"
+                               download
+                               title="Unduh Nota PDF (DomPDF)"
                                class="inline-flex items-center ml-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#CBD5E1] font-normal text-[11px] transition-colors">
                                 PDF
                             </a>

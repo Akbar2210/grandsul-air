@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\ProcessBatchTagihanChunkJob;
 use App\Models\AuditLog;
 use App\Models\BacaanMeter;
 use App\Models\BlokHunian;
@@ -17,8 +18,12 @@ use App\Services\BisnisDigital\MeterPhotoStorageService;
 use App\Services\CyberSecurity\RsaSignatureService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Illuminate\Bus\Batch;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -553,7 +558,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * Eksekusi Batch Processing Tagihan Massal, Penerbitan Nota Otomatis, & Deteksi Surat Penyampaian (>= 4 Bulan)
+     * Eksekusi Batch Processing Tagihan Massal secara asinkron via Laravel Queue (Bus::batch)
      */
     public function batchTagihan(Request $request, BatchTagihanService $batchTagihanService)
     {
@@ -563,52 +568,115 @@ class DashboardController extends Controller
             ? $requestedPeriode
             : now()->format('Y-m');
 
-        $startedAt = microtime(true);
-        $result = $batchTagihanService->executeBatchBilling($targetPeriode);
-        $elapsedSeconds = round(microtime(true) - $startedAt, 2);
-
-        $priode = $result['periode'];
+        $pending = $batchTagihanService->getPendingBacaanIdsForPeriode($targetPeriode);
+        $priode = $pending['periode'];
         $periodeLabel = Carbon::createFromFormat('Y-m', $priode)->translatedFormat('F Y');
+        $pendingIds = $pending['pending_bacaan_ids'];
+        $existingBillsCount = $pending['existing_bills_count'];
 
-        // Pencegahan duplikasi batch pada periode yang sama (TC_028)
-        if ($result['already_processed']) {
+        // Pencegahan duplikasi batch pada periode yang sama jika seluruh unit sudah terbit (TC_028)
+        if (empty($pendingIds) && $existingBillsCount > 0) {
             return redirect()
                 ->route('admin.tagihan', ['periode' => $priode])
-                ->with('error', "Tagihan periode {$periodeLabel} sudah terbit sebelumnya ({$result['existing_bills_count']} unit). Sistem menolak pembuatan tagihan ganda.");
+                ->with('error', "Tagihan periode {$periodeLabel} sudah terbit sebelumnya ({$existingBillsCount} unit). Sistem menolak pembuatan tagihan ganda.");
         }
 
-        if ($result['new_bills_count'] === 0) {
+        if (empty($pendingIds)) {
             return redirect()
                 ->route('admin.tagihan', ['periode' => $priode])
                 ->with('error', "Tidak ada data bacaan meter valid yang menunggu diproses untuk periode {$periodeLabel}.");
         }
 
-        $notaCount = $result['nota_issued_count'];
-        $newCount = $result['new_bills_count'];
-        $suratCount = $result['surat_generated_count'];
+        $totalUnits = count($pendingIds);
+        $chunkSize = 50;
+        $jobs = [];
+        foreach (array_chunk($pendingIds, $chunkSize) as $chunkIds) {
+            $jobs[] = new ProcessBatchTagihanChunkJob($priode, $chunkIds);
+        }
 
-        Notifikasi::create([
-            'user_id' => $user->id,
-            'unit_id' => null,
-            'judul' => 'Batch Tagihan Massal Selesai',
-            'pesan' => "Kalkulasi tarif progresif untuk {$notaCount} tagihan periode {$periodeLabel} selesai diproses dalam {$elapsedSeconds} detik ({$newCount} tagihan baru terbit, {$suratCount} surat tunggakan).",
-            'tipe' => 'batch',
-            'link' => route('admin.tagihan', ['periode' => $priode]),
-            'status_terkirim' => true,
-            'is_read' => false,
-            'tgl_kirim' => Carbon::now(),
-        ]);
+        $userId = (int) $user->id;
+        $ipAddress = (string) $request->ip();
+        $startedAt = microtime(true);
+        $tagihanUrl = route('admin.tagihan', ['periode' => $priode]);
 
-        AuditLog::create([
-            'user_id' => $user->id,
-            'aktivitas' => "Mengeksekusi proses batch tagihan air massal periode {$periodeLabel} ({$newCount} tagihan baru terbit, total {$notaCount} unit selesai dalam {$elapsedSeconds} detik)",
-            'ip_address' => $request->ip(),
-            'timestamp' => Carbon::now(),
-        ]);
+        $batch = Bus::batch($jobs)
+            ->name("Batch Tagihan {$periodeLabel}")
+            ->then(function (Batch $batch) use ($priode, $periodeLabel, $totalUnits, $userId, $ipAddress, $startedAt, $tagihanUrl): void {
+                $elapsedSeconds = round(microtime(true) - $startedAt, 2);
+                $notaCount = Tagihan::query()->where('priode', $priode)->count();
+                $suratCount = app(BatchTagihanService::class)->getDaftarSuratOtomatis()->count();
+
+                Notifikasi::create([
+                    'user_id' => $userId,
+                    'unit_id' => null,
+                    'judul' => 'Batch Tagihan Massal Selesai',
+                    'pesan' => "Kalkulasi tarif progresif untuk {$notaCount} tagihan periode {$periodeLabel} selesai diproses dalam {$elapsedSeconds} detik ({$totalUnits} tagihan baru terbit, {$suratCount} surat tunggakan).",
+                    'tipe' => 'batch',
+                    'link' => $tagihanUrl,
+                    'status_terkirim' => true,
+                    'is_read' => false,
+                    'tgl_kirim' => Carbon::now(),
+                ]);
+
+                AuditLog::create([
+                    'user_id' => $userId,
+                    'aktivitas' => "Mengeksekusi proses batch tagihan air massal periode {$periodeLabel} ({$totalUnits} tagihan baru terbit, total {$notaCount} unit selesai dalam {$elapsedSeconds} detik)",
+                    'ip_address' => $ipAddress,
+                    'timestamp' => Carbon::now(),
+                ]);
+            })
+            ->dispatch();
+
+        Cache::put("batch_tagihan_meta:{$batch->id}", [
+            'periode' => $priode,
+            'periode_label' => $periodeLabel,
+            'total_units' => $totalUnits,
+            'existing_bills_count' => $existingBillsCount,
+        ], now()->addHours(2));
 
         return redirect()
             ->route('admin.tagihan', ['periode' => $priode])
-            ->with('success', "Batch Processing periode {$periodeLabel} selesai dalam {$elapsedSeconds} detik: {$newCount} tagihan baru terbit (Total {$notaCount}/{$notaCount} unit siap cetak, {$suratCount} surat tunggakan >= 4 bulan).");
+            ->with('active_batch_id', $batch->id)
+            ->with('success', "Job batch berjalan di latar belakang (Laravel Queue) untuk {$totalUnits} unit periode {$periodeLabel}.");
+    }
+
+    /**
+     * Endpoint polling status Laravel Queue Batch Tagihan untuk progress bar UI.
+     */
+    public function batchTagihanStatus(string $batchId): JsonResponse
+    {
+        $batch = Bus::findBatch($batchId);
+
+        if (! $batch) {
+            return response()->json([
+                'found' => false,
+                'message' => 'Batch tidak ditemukan.',
+            ], 404);
+        }
+
+        $meta = Cache::get("batch_tagihan_meta:{$batchId}", []);
+        $totalUnits = (int) ($meta['total_units'] ?? $batch->totalJobs);
+        $progress = $batch->progress();
+        $processedUnits = $batch->finished()
+            ? $totalUnits
+            : min($totalUnits, (int) round(($progress / 100) * $totalUnits));
+
+        return response()->json([
+            'found' => true,
+            'id' => $batch->id,
+            'name' => $batch->name,
+            'periode' => $meta['periode'] ?? null,
+            'periode_label' => $meta['periode_label'] ?? null,
+            'total_jobs' => $batch->totalJobs,
+            'pending_jobs' => $batch->pendingJobs,
+            'processed_jobs' => $batch->processedJobs(),
+            'failed_jobs' => $batch->failedJobs,
+            'progress' => $progress,
+            'processed_units' => $processedUnits,
+            'total_units' => $totalUnits,
+            'finished' => $batch->finished(),
+            'cancelled' => $batch->cancelled(),
+        ]);
     }
 
     /**
@@ -806,11 +874,14 @@ class DashboardController extends Controller
             'jumlah_bayar' => ['required', 'numeric', 'min:1000'],
             'metode_bayar' => ['required', 'in:Tunai,Transfer'],
             'tgl_bayar' => ['required', 'date'],
+            'bukti_transfer' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:2048'],
         ], [
             'resolved_tagihan_ids.required' => 'Pilih minimal satu bulan tagihan yang ingin dibayar.',
             'resolved_tagihan_ids.min' => 'Pilih minimal satu bulan tagihan yang ingin dibayar.',
             'jumlah_bayar.required' => 'Nominal pembayaran wajib diisi.',
             'jumlah_bayar.min' => 'Nominal pembayaran minimal Rp 1.000.',
+            'bukti_transfer.mimes' => 'Bukti transfer harus berupa file gambar JPG atau PNG.',
+            'bukti_transfer.max' => 'Ukuran file bukti transfer maksimal 2 MB.',
         ]);
 
         $bills = Tagihan::with(['unit', 'pembayarans'])
@@ -845,6 +916,9 @@ class DashboardController extends Controller
         $jumlahBayar = (float) $validated['jumlah_bayar'];
         $metodeBayar = (string) $validated['metode_bayar'];
         $tglBayar = (string) $validated['tgl_bayar'];
+        $buktiTransferPath = ($metodeBayar === 'Transfer' && $request->hasFile('bukti_transfer'))
+            ? $request->file('bukti_transfer')->store('bukti_transfer', 'public')
+            : null;
         $unit = $bills->first()->unit;
         $user = Auth::user();
 
@@ -857,11 +931,12 @@ class DashboardController extends Controller
 
             $createdPembayaran = null;
 
-            DB::transaction(function () use ($tagihan, $jumlahBayar, $metodeBayar, $tglBayar, $dendaEfektif, $sudahDibayar, $totalKewajiban, &$createdPembayaran): void {
+            DB::transaction(function () use ($tagihan, $jumlahBayar, $metodeBayar, $tglBayar, $buktiTransferPath, $dendaEfektif, $sudahDibayar, $totalKewajiban, &$createdPembayaran): void {
                 $createdPembayaran = Pembayaran::create([
                     'tagihan_id' => $tagihan->id,
                     'jumlah_bayar' => $jumlahBayar,
                     'metode_bayar' => $metodeBayar,
+                    'bukti_transfer' => $buktiTransferPath,
                     'tgl_bayar' => $tglBayar,
                     'status_pembayaran' => 'Sukses',
                 ]);
@@ -929,7 +1004,7 @@ class DashboardController extends Controller
         $periodeLabels = [];
         $createdNotas = [];
 
-        DB::transaction(function () use ($bills, $metodeBayar, $tglBayar, $now, &$totalDendaDibayar, &$periodeLabels, &$createdNotas): void {
+        DB::transaction(function () use ($bills, $metodeBayar, $tglBayar, $buktiTransferPath, $now, &$totalDendaDibayar, &$periodeLabels, &$createdNotas): void {
             foreach ($bills as $bill) {
                 $dendaEfektif = $bill->getDendaEfektif($now);
                 $sisaBill = $bill->getSisaKewajiban($now);
@@ -939,6 +1014,7 @@ class DashboardController extends Controller
                     'tagihan_id' => $bill->id,
                     'jumlah_bayar' => $sisaBill,
                     'metode_bayar' => $metodeBayar,
+                    'bukti_transfer' => $buktiTransferPath,
                     'tgl_bayar' => $tglBayar,
                     'status_pembayaran' => 'Sukses',
                 ]);
@@ -1527,15 +1603,28 @@ class DashboardController extends Controller
     public function storeUnit(Request $request)
     {
         $request->validate([
-            'nomor_rumah' => 'required|string|unique:unit_hunians,nomor_rumah',
-            'nama_pemilik' => 'required|string',
+            'nomor_rumah' => 'required|string|max:50',
+            'nama_pemilik' => 'required|string|max:255',
             'blok_id' => 'required|exists:blok_hunians,id',
-            'nomor_wa' => 'nullable|string',
+            'nomor_wa' => 'nullable|string|max:30',
+        ], [
+            'nomor_rumah.required' => 'Data unit tidak tersimpan karena Nomor Unit wajib diisi.',
+            'nama_pemilik.required' => 'Data unit tidak tersimpan karena Nama Pemilik wajib diisi.',
+            'blok_id.required' => 'Data unit tidak tersimpan karena Blok Hunian wajib dipilih.',
         ]);
 
+        $nomorRumah = trim((string) $request->input('nomor_rumah'));
+
+        if (UnitHunian::query()->whereRaw('LOWER(nomor_rumah) = ?', [strtolower($nomorRumah)])->exists()) {
+            return redirect()
+                ->route('admin.master', ['tab' => 'unit'])
+                ->withInput()
+                ->with('error', "Data unit tidak tersimpan karena Nomor Unit '{$nomorRumah}' sudah terdaftar di sistem.");
+        }
+
         UnitHunian::create([
-            'nomor_rumah' => $request->nomor_rumah,
-            'nama_pemilik' => $request->nama_pemilik,
+            'nomor_rumah' => $nomorRumah,
+            'nama_pemilik' => trim((string) $request->input('nama_pemilik')),
             'blok_id' => $request->blok_id,
             'nomor_wa' => $request->nomor_wa ?? '0812'.rand(10000000, 99999999),
             'status_huni' => 'Dihuni',
@@ -1543,12 +1632,12 @@ class DashboardController extends Controller
 
         AuditLog::create([
             'user_id' => Auth::id(),
-            'aktivitas' => "Menambahkan unit hunian baru: {$request->nomor_rumah} atas nama {$request->nama_pemilik}",
+            'aktivitas' => "Menambahkan unit hunian baru: {$nomorRumah} atas nama {$request->nama_pemilik}",
             'ip_address' => $request->ip(),
             'timestamp' => Carbon::now(),
         ]);
 
-        return redirect()->route('admin.master', ['tab' => 'unit'])->with('success', "Unit {$request->nomor_rumah} berhasil ditambahkan ke Data Master.");
+        return redirect()->route('admin.master', ['tab' => 'unit'])->with('success', "Unit {$nomorRumah} berhasil ditambahkan ke Data Master.");
     }
 
     /**
@@ -1559,16 +1648,25 @@ class DashboardController extends Controller
         $unit = UnitHunian::findOrFail($id);
 
         $request->validate([
-            'nomor_rumah' => 'required|string|unique:unit_hunians,nomor_rumah,'.$unit->id,
-            'nama_pemilik' => 'required|string',
+            'nomor_rumah' => 'required|string|max:50',
+            'nama_pemilik' => 'required|string|max:255',
             'blok_id' => 'required|exists:blok_hunians,id',
-            'nomor_wa' => 'nullable|string',
+            'nomor_wa' => 'nullable|string|max:30',
             'status_huni' => 'required|in:Dihuni,Kosong',
         ]);
 
+        $nomorRumah = trim((string) $request->input('nomor_rumah'));
+
+        if (UnitHunian::query()->where('id', '!=', $unit->id)->whereRaw('LOWER(nomor_rumah) = ?', [strtolower($nomorRumah)])->exists()) {
+            return redirect()
+                ->route('admin.master', ['tab' => 'unit'])
+                ->withInput()
+                ->with('error', "Data unit tidak tersimpan karena Nomor Unit '{$nomorRumah}' sudah terdaftar di sistem.");
+        }
+
         $unit->update([
-            'nomor_rumah' => $request->nomor_rumah,
-            'nama_pemilik' => $request->nama_pemilik,
+            'nomor_rumah' => $nomorRumah,
+            'nama_pemilik' => trim((string) $request->input('nama_pemilik')),
             'blok_id' => $request->blok_id,
             'nomor_wa' => $request->nomor_wa ?? $unit->nomor_wa,
             'status_huni' => $request->status_huni,
@@ -1747,7 +1845,22 @@ class DashboardController extends Controller
             'tarif_per_m3' => ['required', 'numeric', 'min:0'],
         ]);
 
-        TarifAir::create($validated);
+        $batasBawah = (float) $validated['batas_bawah'];
+        $batasAtas = $request->filled('batas_atas') ? (float) $validated['batas_atas'] : null;
+
+        if ($overlap = $this->findOverlappingTarif($batasBawah, $batasAtas)) {
+            return redirect()
+                ->route('admin.master', ['tab' => 'tarif'])
+                ->withInput()
+                ->with('error', "Rentang batas volume tidak boleh tumpang tindih dengan skema tarif yang sudah ada ({$overlap->blok_konsumsi}).");
+        }
+
+        TarifAir::create([
+            'blok_konsumsi' => $validated['blok_konsumsi'],
+            'batas_bawah' => $batasBawah,
+            'batas_atas' => $batasAtas,
+            'tarif_per_m3' => $validated['tarif_per_m3'],
+        ]);
 
         AuditLog::create([
             'user_id' => Auth::id(),
@@ -1766,18 +1879,28 @@ class DashboardController extends Controller
     {
         $tarif = TarifAir::findOrFail($id);
 
-        $request->validate([
-            'blok_konsumsi' => 'required|string',
-            'batas_bawah' => 'required|numeric',
-            'batas_atas' => 'nullable|numeric',
-            'tarif_per_m3' => 'required|numeric',
+        $validated = $request->validate([
+            'blok_konsumsi' => ['required', 'string', 'max:100'],
+            'batas_bawah' => ['required', 'numeric', 'min:0'],
+            'batas_atas' => ['nullable', 'numeric', 'gte:batas_bawah'],
+            'tarif_per_m3' => ['required', 'numeric', 'min:0'],
         ]);
 
+        $batasBawah = (float) $validated['batas_bawah'];
+        $batasAtas = $request->filled('batas_atas') ? (float) $validated['batas_atas'] : null;
+
+        if ($overlap = $this->findOverlappingTarif($batasBawah, $batasAtas, (int) $tarif->id)) {
+            return redirect()
+                ->route('admin.master', ['tab' => 'tarif'])
+                ->withInput()
+                ->with('error', "Rentang batas volume tidak boleh tumpang tindih dengan skema tarif yang sudah ada ({$overlap->blok_konsumsi}).");
+        }
+
         $tarif->update([
-            'blok_konsumsi' => $request->blok_konsumsi,
-            'batas_bawah' => $request->batas_bawah,
-            'batas_atas' => $request->filled('batas_atas') ? $request->batas_atas : null,
-            'tarif_per_m3' => $request->tarif_per_m3,
+            'blok_konsumsi' => $validated['blok_konsumsi'],
+            'batas_bawah' => $batasBawah,
+            'batas_atas' => $batasAtas,
+            'tarif_per_m3' => $validated['tarif_per_m3'],
         ]);
 
         AuditLog::create([
@@ -1788,6 +1911,30 @@ class DashboardController extends Controller
         ]);
 
         return redirect()->route('admin.master', ['tab' => 'tarif'])->with('success', "Skema tarif {$tarif->blok_konsumsi} berhasil diperbarui.");
+    }
+
+    /**
+     * Periksa apakah rentang volume tarif baru tumpang tindih dengan tier tarif existing.
+     */
+    private function findOverlappingTarif(float $batasBawah, ?float $batasAtas, ?int $ignoreId = null): ?TarifAir
+    {
+        $newUpper = $batasAtas ?? INF;
+
+        $existingTiers = TarifAir::query()
+            ->when($ignoreId !== null, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->orderBy('batas_bawah')
+            ->get();
+
+        foreach ($existingTiers as $tier) {
+            $existingLower = (float) $tier->batas_bawah;
+            $existingUpper = $tier->batas_atas !== null ? (float) $tier->batas_atas : INF;
+
+            if ($batasBawah <= $existingUpper && $newUpper >= $existingLower) {
+                return $tier;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -1828,14 +1975,17 @@ class DashboardController extends Controller
             'zona_blok' => 'nullable|array',
         ]);
 
-        $emailInput = trim($request->input('email'));
+        $emailInput = strtolower(trim((string) $request->input('email')));
         if (! str_contains($emailInput, '@')) {
             $emailInput = strtolower(str_replace(' ', '', $emailInput)).'@grandsul.web.id';
         }
 
-        // Validasi keunikan email
-        if (User::where('email', $emailInput)->exists()) {
-            return back()->withInput()->with('error', "Username/Email '{$emailInput}' sudah digunakan oleh pengguna lain.");
+        // Validasi keunikan email (case-insensitive)
+        if (User::query()->whereRaw('LOWER(email) = ?', [$emailInput])->exists()) {
+            return redirect()
+                ->route('admin.master', ['tab' => 'petugas'])
+                ->withInput()
+                ->with('error', "Data petugas tidak tersimpan karena Email '{$emailInput}' sudah digunakan oleh akun lain.");
         }
 
         $zonaPenugasan = 'Semua Blok (A, B, C, D, E, F)';
@@ -2000,12 +2150,23 @@ class DashboardController extends Controller
     public function storeBlok(Request $request)
     {
         $request->validate([
-            'nama_blok' => 'required|string|max:100|unique:blok_hunians,nama_blok',
+            'nama_blok' => 'required|string|max:100',
             'keterangan_wilayah' => 'nullable|string|max:255',
+        ], [
+            'nama_blok.required' => 'Data blok tidak tersimpan karena Nama Blok wajib diisi.',
         ]);
 
+        $namaBlok = trim((string) $request->input('nama_blok'));
+
+        if (BlokHunian::query()->whereRaw('LOWER(nama_blok) = ?', [strtolower($namaBlok)])->exists()) {
+            return redirect()
+                ->route('admin.master', ['tab' => 'blok'])
+                ->withInput()
+                ->with('error', "Data blok tidak tersimpan karena Blok '{$namaBlok}' sudah terdaftar di sistem.");
+        }
+
         $blok = BlokHunian::create([
-            'nama_blok' => trim($request->input('nama_blok')),
+            'nama_blok' => $namaBlok,
             'keterangan_wilayah' => $request->input('keterangan_wilayah'),
         ]);
 

@@ -128,9 +128,9 @@
                         <td class="py-3 px-4 text-center whitespace-nowrap">
                             <div class="inline-flex items-center justify-center gap-1.5">
                                 @if($isLunas)
-                                <a href="{{ route('admin.nota.cetak', ['id' => $p->id, 'format' => 'pdf']) }}"
-                                   target="_blank"
-                                   title="Cetak Nota PDF (DomPDF)"
+                                <a href="{{ route('admin.nota.cetak', ['id' => $p->id, 'format' => 'pdf', 'download' => 1]) }}"
+                                   download
+                                   title="Unduh Nota PDF (DomPDF)"
                                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white font-normal text-[11px] transition-colors">
                                     <span>PDF</span>
                                 </a>
