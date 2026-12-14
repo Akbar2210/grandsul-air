@@ -729,33 +729,44 @@ class OcrMeterService
             $targetLat = (float) $latUnit;
             $targetLng = (float) $lngUnit;
             $maxRadius = $maxRadiusMeters !== null && $maxRadiusMeters > 0 ? (float) $maxRadiusMeters : 50.0;
+            $distance = $this->calculateHaversineMeters($latPetugas, $lngPetugas, $targetLat, $targetLng);
 
-            $dLat = deg2rad($latPetugas - $targetLat);
-            $dLng = deg2rad($lngPetugas - $targetLng);
-
-            $a = sin($dLat / 2) * sin($dLat / 2)
-                + cos(deg2rad($targetLat)) * cos(deg2rad($latPetugas))
-                * sin($dLng / 2) * sin($dLng / 2);
-
-            $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
-            $distance = round($earthRadius * $c, 2);
-
-            if ($distance > $maxRadius) {
+            if ($distance <= $maxRadius) {
                 return [
-                    'is_valid' => false,
+                    'is_valid' => true,
                     'is_unit_locked' => true,
                     'gps_unverified' => false,
                     'distance_meters' => $distance,
-                    'message' => "Lokasi tidak sesuai / di luar radius unit: Anda berjarak {$distance} m dari unit rumah ini (radius toleransi maksimal {$maxRadius} m).",
+                    'message' => "Lokasi GPS sesuai ({$distance} m dari unit, batas toleransi {$maxRadius} m).",
                 ];
             }
 
+            // Jika petugas berada di salah satu lokasi resmi lain yang berbeda area dengan koordinat unit, tetap izinkan
+            $geofence = $this->getGeofenceConfig();
+            foreach ($geofence['locations'] as $loc) {
+                $locLat = (float) $loc['lat'];
+                $locLng = (float) $loc['lng'];
+                $locRadius = (float) ($loc['radius_meters'] > 0 ? $loc['radius_meters'] : self::MAX_GPS_RADIUS_METERS);
+                $unitToLocDist = $this->calculateHaversineMeters($targetLat, $targetLng, $locLat, $locLng);
+                $petugasToLocDist = $this->calculateHaversineMeters($latPetugas, $lngPetugas, $locLat, $locLng);
+
+                if ($unitToLocDist > $locRadius && $petugasToLocDist <= $locRadius) {
+                    return [
+                        'is_valid' => true,
+                        'is_unit_locked' => false,
+                        'gps_unverified' => false,
+                        'distance_meters' => $petugasToLocDist,
+                        'message' => "Lokasi GPS sesuai ({$petugasToLocDist} m dari {$loc['name']}, batas toleransi {$locRadius} m).",
+                    ];
+                }
+            }
+
             return [
-                'is_valid' => true,
+                'is_valid' => false,
                 'is_unit_locked' => true,
                 'gps_unverified' => false,
                 'distance_meters' => $distance,
-                'message' => "Lokasi GPS sesuai ({$distance} m dari unit, batas toleransi {$maxRadius} m).",
+                'message' => "Lokasi tidak sesuai / di luar radius unit: Anda berjarak {$distance} m dari unit rumah ini (radius toleransi maksimal {$maxRadius} m).",
             ];
         }
 
@@ -768,16 +779,7 @@ class OcrMeterService
             $targetLat = (float) $loc['lat'];
             $targetLng = (float) $loc['lng'];
             $locRadius = (float) ($loc['radius_meters'] > 0 ? $loc['radius_meters'] : self::MAX_GPS_RADIUS_METERS);
-
-            $dLat = deg2rad($latPetugas - $targetLat);
-            $dLng = deg2rad($lngPetugas - $targetLng);
-
-            $a = sin($dLat / 2) * sin($dLat / 2)
-                + cos(deg2rad($targetLat)) * cos(deg2rad($latPetugas))
-                * sin($dLng / 2) * sin($dLng / 2);
-
-            $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
-            $distance = round($earthRadius * $c, 2);
+            $distance = $this->calculateHaversineMeters($latPetugas, $lngPetugas, $targetLat, $targetLng);
 
             if ($nearestAny === null || $distance < $nearestAny['distance']) {
                 $nearestAny = [
@@ -817,6 +819,24 @@ class OcrMeterService
             'distance_meters' => $fallbackDistance,
             'message' => "Lokasi tidak sesuai / di luar radius kawasan Grand Sulawesi: Anda berjarak {$fallbackDistance} m dari titik terdekat ({$fallbackName}, radius toleransi maksimal {$fallbackRadius} m).",
         ];
+    }
+
+    /**
+     * Menghitung jarak dua koordinat dalam satuan meter menggunakan rumus Haversine.
+     */
+    private function calculateHaversineMeters(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $earthRadius = 6371000.0;
+        $dLat = deg2rad($lat1 - $lat2);
+        $dLng = deg2rad($lng1 - $lng2);
+
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad($lat2)) * cos(deg2rad($lat1))
+            * sin($dLng / 2) * sin($dLng / 2);
+
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+
+        return round($earthRadius * $c, 2);
     }
 
     /**

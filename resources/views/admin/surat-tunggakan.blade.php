@@ -22,7 +22,7 @@
             <div class="mt-1.5 text-2xl font-black text-[#0F172A] font-mono tabular-nums">
                 Rp {{ number_format($daftarSurat->sum('grand_total'), 0, ',', '.') }}
             </div>
-            <span class="text-[11px] text-[#64748B] font-medium mt-1 block">Termasuk denda @Rp.10.000,-/bln</span>
+            <span class="text-[11px] text-[#64748B] font-medium mt-1 block">Termasuk denda Rp 10.000/tagihan (tunggakan ≥ 2 bulan)</span>
         </div>
 
         <div class="bg-white rounded-xl border border-[#CBD5E1] p-5 shadow-sm">

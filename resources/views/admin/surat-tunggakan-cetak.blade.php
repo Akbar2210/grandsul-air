@@ -122,14 +122,14 @@
 
             {{-- Rincian Biaya & Denda --}}
             <div class="pl-10 pr-6 py-2">
-                <table class="w-full max-w-[440px] text-[13.5px]">
+                <table class="w-full max-w-[460px] text-[13.5px]">
                     <tr>
-                        <td class="py-1 w-64">1. &nbsp; Total Pemakaian</td>
+                        <td class="py-1 w-72">1. &nbsp; Total Pemakaian ({{ $surat['jumlah_bulan'] }} bulan)</td>
                         <td class="py-1 w-10 text-right">Rp.</td>
                         <td class="py-1 text-right font-mono tabular-nums">{{ number_format($surat['total_pemakaian'], 0, '.', '.') }},-</td>
                     </tr>
                     <tr>
-                        <td class="py-1 border-b border-[#111827]">2. &nbsp; Denda (@Rp.{{ number_format($surat['denda_per_bulan'], 0, '.', '.') }},-/bln)</td>
+                        <td class="py-1 border-b border-[#111827]">2. &nbsp; Denda &ge; 2 Bln ({{ $surat['jumlah_bulan_denda'] ?? 0 }} bln &times; Rp.{{ number_format($surat['denda_per_bulan'], 0, '.', '.') }},-)</td>
                         <td class="py-1 border-b border-[#111827] text-right">Rp.</td>
                         <td class="py-1 border-b border-[#111827] text-right font-mono tabular-nums">{{ number_format($surat['total_denda'], 0, '.', '.') }},-</td>
                     </tr>

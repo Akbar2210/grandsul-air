@@ -27,7 +27,7 @@ class BatchTagihanService
     // Batas minimal tunggakan untuk diterbitkan surat resmi (4 bulan)
     public const MIN_BULAN_TUNGGAKAN = 4;
 
-    // Denda keterlambatan per bulan sesuai aturan PT. Arista Jaya (Rp 10.000)
+    // Nominal denda per tagihan yang menunggak >= 2 bulan sesuai aturan PT. Arista Jaya (Rp 10.000)
     public const DENDA_PER_BULAN = 10000;
 
     // Biaya beban / administrasi tetap per bulan (Rp 11.000)
@@ -478,7 +478,7 @@ class BatchTagihanService
             ->orderBy('priode', 'asc')
             ->get()
             ->groupBy('unit_id')
-            ->filter(fn ($tagihans) => $tagihans->count() >= self::MIN_BULAN_TUNGGAKAN)
+            ->filter(fn ($tagihans) => $tagihans->first()?->unit !== null && $tagihans->count() >= self::MIN_BULAN_TUNGGAKAN)
             ->map(fn ($tagihans) => $this->buildSuratPayload($tagihans->first()->unit, $tagihans))
             ->sortByDesc('jumlah_bulan')
             ->values();
@@ -512,7 +512,7 @@ class BatchTagihanService
 
     /**
      * FUNGSI BANTU: Menyusun struktur data resmi Surat Penyampaian PT. Arista Jaya.
-     * Menghitung total pokok tunggakan + denda keterlambatan (Rp 10.000 per bulan).
+     * Menghitung total pokok tunggakan + denda keterlambatan (Rp 10.000 per tagihan yang menunggak >= 2 bulan).
      */
     private function buildSuratPayload(UnitHunian $unit, Collection $tagihans): array
     {
