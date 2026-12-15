@@ -11,17 +11,6 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/**
- * ============================================================================
- * KONSENTRASI ENTERPRISE: METODE BATCH PROCESSING
-
- * ============================================================================
- * File ini adalah pusat logika metode Batch Processing yang mencakup:
- * 1. Eksekusi Tagihan Massal (Batch Billing Queue)
- * 2. Perhitungan Tarif Air Progresif Bertingkat (Permendagri No. 71/2016)
- * 3. Penerbitan Otomatis Surat Penyampaian Tunggakan (≥ 4 Bulan)
- * ============================================================================
- */
 class BatchTagihanService
 {
     // Batas minimal tunggakan untuk diterbitkan surat resmi (4 bulan)
@@ -42,8 +31,6 @@ class BatchTagihanService
     // ========================================================================
 
     /**
-     * FUNGSI: Memproses seluruh data pembacaan meteran valid menjadi tagihan sekaligus.
-     * PENJELASAN UNTUK SIDANG:
      * Alur kerja metode batch: data yang sudah difoto dan divalidasi tidak langsung jadi nota satu per satu,
      * melainkan dikumpulkan di antrean (queue). Fungsi ini akan memproses semua antrean tersebut secara
      * serentak menggunakan bulk insert per chunk agar 700 unit selesai dalam hitungan detik tanpa timeout

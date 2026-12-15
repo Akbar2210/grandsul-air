@@ -63,6 +63,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     // 4. Pembayaran (Catat Transaksi)
     Route::get('/pembayaran', [AdminDashboardController::class, 'pembayaran'])->name('pembayaran');
     Route::post('/pembayaran', [AdminDashboardController::class, 'storePembayaran'])->name('pembayaran.store');
+    Route::get('/pembayaran/{id}/bukti', [AdminDashboardController::class, 'lihatBuktiTransfer'])->name('pembayaran.bukti');
 
     // 5. Riwayat Pembayaran & Cetak Nota Kriptografis RSA
     Route::get('/riwayat-pembayaran', [AdminDashboardController::class, 'riwayatPembayaran'])->name('riwayat-pembayaran');

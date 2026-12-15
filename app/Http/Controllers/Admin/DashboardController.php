@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class DashboardController extends Controller
@@ -1141,6 +1142,20 @@ class DashboardController extends Controller
                 'status' => 'LUNAS',
                 'notas' => $createdNotas,
             ]);
+    }
+
+    /**
+     * Tampilkan file bukti transfer pembayaran yang tersimpan di storage public.
+     */
+    public function lihatBuktiTransfer(int $id)
+    {
+        $pembayaran = Pembayaran::findOrFail($id);
+
+        if (! $pembayaran->bukti_transfer || ! Storage::disk('public')->exists($pembayaran->bukti_transfer)) {
+            abort(404, 'Bukti transfer tidak ditemukan.');
+        }
+
+        return response()->file(Storage::disk('public')->path($pembayaran->bukti_transfer));
     }
 
     /**
