@@ -331,13 +331,7 @@
 
                     <div class="pt-1 flex flex-col items-center justify-center text-center w-44 mx-auto">
                         <p class="text-[10.5px] font-bold text-[#0F172A] leading-tight">Ttd.</p>
-                        <a href="{{ $qrPayload }}" target="_blank" title="Pindai QR untuk verifikasi keaslian & melihat tanda tangan digital"
-                           class="mt-1 mb-1 block w-[78px] h-[78px] bg-white p-1 border border-[#334155] [&>svg]:w-full [&>svg]:h-full hover:border-[#2563EB] transition-colors">
-                            {!! $qrSvg !!}
-                        </a>
-                        <span class="text-[7px] font-bold uppercase tracking-wider text-[#334155] leading-tight">
-                            TTD DIGITAL RSA-2048
-                        </span>
+                        <div class="h-[64px]"></div>
                         <p class="text-[10.5px] font-bold underline text-[#0F172A] mt-1 leading-tight">Admin</p>
                         <p class="text-[9.5px] text-[#334155] leading-tight">PT. Arista Jaya</p>
                     </div>

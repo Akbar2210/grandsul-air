@@ -270,7 +270,12 @@ class BatchTagihanService
      */
     public function generateSingleTagihan(BacaanMeter $bacaan, ?string $periode = null): ?Tagihan
     {
-        $targetPeriode = $periode ?? now()->format('Y-m');
+        $targetPeriode = ($periode !== null && preg_match('/^\d{4}-\d{2}$/', $periode) === 1)
+            ? $periode
+            : sprintf('%04d-%02d', (int) ($bacaan->tahun ?: now()->year), (int) ($bacaan->bulan ?: now()->month));
+
+        [$targetYear, $targetMonth] = array_map('intval', explode('-', $targetPeriode));
+        $periodeDate = Carbon::createFromDate($targetYear, $targetMonth, 1);
 
         // Cegah tagihan ganda untuk rumah yang sama di bulan yang sama
         $cekTagihan = Tagihan::where('unit_id', $bacaan->unit_id)->where('priode', $targetPeriode)->first();
@@ -286,7 +291,7 @@ class BatchTagihanService
         $kalkulasi = $this->hitungTagihanProgresif($volume);
 
         // Simpan data tagihan resmi ke database dengan status awal belum_lunas
-        $tagihan = Tagihan::create([
+        return Tagihan::create([
             'unit_id' => $bacaan->unit_id,
             'bacaan_meter_id' => $bacaan->id,
             'tarif_id' => $kalkulasi['tarif_utama_id'],
@@ -297,12 +302,45 @@ class BatchTagihanService
             'jumlah_tunggakan' => 0,
             'total_tagihan' => $kalkulasi['total_tagihan'],
             'status_bayar' => 'belum_lunas',
-            'tgl_terbit' => now()->startOfMonth(),
-            'tgl_jatuh_tempo' => now()->addDays(20),
+            'tgl_terbit' => $periodeDate->copy()->startOfMonth()->toDateString(),
+            'tgl_jatuh_tempo' => $periodeDate->copy()->day(20)->toDateString(),
         ]);
+    }
 
-        // Otomatis terbitkan tanda tangan digital kriptografi RSA-2048
-        $this->rsaSignatureService->issueTagihanSignature($tagihan);
+    /**
+     * Memperbarui angka meter (koreksi manual OCR oleh Admin) dan menghitung ulang nominal tagihan.
+     */
+    public function recalculateTagihanFromMeter(
+        Tagihan $tagihan,
+        int $angkaMeterBaru,
+        ?int $angkaMeterLaluBaru = null,
+        ?string $catatan = null
+    ): Tagihan {
+        $bacaan = $tagihan->bacaanMeter;
+
+        if ($bacaan) {
+            $angkaLalu = $angkaMeterLaluBaru ?? (int) $bacaan->angka_meter_bulanlalu;
+            $bacaan->angka_meter_bulanlalu = $angkaLalu;
+            $bacaan->angka_meter = $angkaMeterBaru;
+            $bacaan->is_ocr_corrected = true;
+            $bacaan->status_verifikasi = 'valid';
+            if ($catatan !== null && trim($catatan) !== '') {
+                $bacaan->catatan_anomali = 'Dikoreksi Admin: '.trim($catatan);
+            }
+            $bacaan->save();
+        } else {
+            $angkaLalu = $angkaMeterLaluBaru ?? 0;
+        }
+
+        $isStandAwal = ($bacaan !== null && $angkaLalu <= 0);
+        $volume = $isStandAwal ? 0 : max(0, $angkaMeterBaru - $angkaLalu);
+        $kalkulasi = $this->hitungTagihanProgresif($volume);
+
+        $tagihan->tarif_id = $kalkulasi['tarif_utama_id'];
+        $tagihan->volume_pemakaian = $kalkulasi['volume_total'];
+        $tagihan->biaya_admin = $kalkulasi['biaya_admin'];
+        $tagihan->total_tagihan = $kalkulasi['total_tagihan'];
+        $tagihan->save();
 
         return $tagihan;
     }

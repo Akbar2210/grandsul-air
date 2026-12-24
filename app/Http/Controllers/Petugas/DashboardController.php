@@ -8,6 +8,7 @@ use App\Models\BacaanMeter;
 use App\Models\BlokHunian;
 use App\Models\Notifikasi;
 use App\Models\UnitHunian;
+use App\Services\BatchProcessing\BatchTagihanService;
 use App\Services\BisnisDigital\MeterPhotoStorageService;
 use App\Services\BisnisDigital\OcrMeterService;
 use Carbon\Carbon;
@@ -451,8 +452,12 @@ class DashboardController extends Controller
         return response()->json($ocrResult);
     }
 
-    public function store(Request $request, OcrMeterService $ocrMeterService, MeterPhotoStorageService $photoStorage)
-    {
+    public function store(
+        Request $request,
+        OcrMeterService $ocrMeterService,
+        MeterPhotoStorageService $photoStorage,
+        BatchTagihanService $batchTagihanService
+    ) {
         $request->validate([
             'unit_id' => 'required|exists:unit_hunians,id',
             'angka_meter' => 'required|numeric|min:0',
@@ -603,10 +608,15 @@ class DashboardController extends Controller
         $pemilikLabel = $unit->nama_pemilik ?? 'Warga';
 
         if ($statusVerifikasi === 'valid') {
+            $batchTagihanService->generateSingleTagihan(
+                $bacaan,
+                sprintf('%04d-%02d', $currentYear, $currentMonth)
+            );
+
             Notifikasi::create([
                 'unit_id' => $unit->id,
-                'judul' => 'Pembacaan Meter Masuk (Batch)',
-                'pesan' => "Unit {$unitLabel} ({$pemilikLabel}) berhasil dicatat ({$angkaSekarang} m³). Masuk antrean batch tagihan.",
+                'judul' => 'Pembacaan Meter & Tagihan Terbit',
+                'pesan' => "Unit {$unitLabel} ({$pemilikLabel}) berhasil dicatat ({$angkaSekarang} m³). Tagihan otomatis diterbitkan.",
                 'tipe' => 'batch',
                 'link' => route('admin.tagihan'),
                 'status_terkirim' => true,

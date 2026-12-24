@@ -94,7 +94,7 @@
         <div class="bg-white rounded-xl border border-[#CBD5E1] p-4 sm:p-5 shadow-sm">
             <span class="text-[11px] font-bold text-[#0F172A] uppercase tracking-wider block">BLOK HUNIAN</span>
             <div class="mt-1 text-2xl font-black text-[#0F172A] tracking-tight font-mono tabular-nums">
-                {{ $totalBloksCount }} <span class="text-xs font-sans font-semibold text-[#475569]">Blok (A–F)</span>
+                {{ $totalBloksCount }} <span class="text-xs font-sans font-semibold text-[#475569]">Blok (A–Z)</span>
             </div>
             <span class="text-[11px] text-[#2563EB] font-medium mt-1 block">Jaringan Pipa Aktif</span>
         </div>
@@ -197,7 +197,7 @@
                 <input type="hidden" name="tab" value="unit">
 
                 <select name="blok" class="pl-3.5 pr-10 py-2 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB] shadow-xs">
-                    <option value="">Semua Blok (A – F)</option>
+                    <option value="">Semua Blok (A – Z)</option>
                     @foreach($bloks as $b)
                     <option value="{{ $b->id }}" {{ request('blok') == $b->id ? 'selected' : '' }}>{{ $b->nama_blok }}</option>
                     @endforeach

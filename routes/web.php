@@ -56,6 +56,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/tagihan/batch-complete', [AdminDashboardController::class, 'batchTagihanComplete'])->name('tagihan.batch-complete');
     Route::get('/tagihan/batch-status/{batchId}', [AdminDashboardController::class, 'batchTagihanStatus'])->name('tagihan.batch-status');
     Route::post('/tagihan/manual', [AdminDashboardController::class, 'storeTagihanManual'])->name('tagihan.manual.store');
+    Route::post('/tagihan/{id}/update-meter', [AdminDashboardController::class, 'updateTagihanMeter'])->name('tagihan.update-meter');
     Route::get('/tagihan/{id}/nota', [AdminDashboardController::class, 'cetakNotaTagihan'])->name('tagihan.nota');
     Route::get('/surat-tunggakan', [AdminDashboardController::class, 'suratTunggakan'])->name('surat-tunggakan');
     Route::get('/surat-tunggakan/{unitId}/cetak', [AdminDashboardController::class, 'cetakSuratTunggakan'])->name('surat-tunggakan.cetak');

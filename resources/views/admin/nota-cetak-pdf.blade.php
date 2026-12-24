@@ -235,12 +235,7 @@
 
                 <div class="ttd-box" style="margin-left: 18px;">
                     <div style="font-size: 8.5px; font-weight: bold;">Ttd.</div>
-                    @if(! empty($qrDataUri))
-                        <div style="margin: 3px auto; width: 64px; height: 64px; border: 1px solid #334155; padding: 2px; background: #FFFFFF;">
-                            <img src="{{ $qrDataUri }}" alt="QR Tanda Tangan Digital RSA-2048" style="width: 60px; height: 60px; display: block;">
-                        </div>
-                    @endif
-                    <div style="font-size: 6px; font-weight: bold; color: #334155; letter-spacing: 0.4px;">TTD DIGITAL RSA-2048</div>
+                    <div style="height: 48px;"></div>
                     <div style="font-size: 8.5px; font-weight: bold; text-decoration: underline; margin-top: 2px;">Admin</div>
                     <div style="font-size: 8px; color: #334155;">PT. Arista Jaya</div>
                 </div>

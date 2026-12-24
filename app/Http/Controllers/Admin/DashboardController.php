@@ -28,7 +28,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class DashboardController extends Controller
 {
@@ -225,11 +224,13 @@ class DashboardController extends Controller
             $bacaan->status_verifikasi = 'valid';
             $bacaan->save();
 
-            // Masuk antrean batch tagihan (tidak langsung dibuat tagihan individual sesuai permintaan user & alur batch)
+            $periodeBacaan = sprintf('%04d-%02d', (int) ($bacaan->tahun ?: now()->year), (int) ($bacaan->bulan ?: now()->month));
+            $batchTagihanService->generateSingleTagihan($bacaan, $periodeBacaan);
+
             Notifikasi::create([
                 'unit_id' => $bacaan->unit_id,
-                'judul' => 'Data Ter-flag Divalidasi (Masuk Antrean Batch)',
-                'pesan' => "Unit {$bacaan->unit->nomor_rumah} ({$bacaan->unit->nama_pemilik}) telah divalidasi oleh admin ({$bacaan->angka_meter} m³). Siap diproses pada antrean batch tagihan.",
+                'judul' => 'Data Ter-flag Divalidasi & Tagihan Terbit',
+                'pesan' => "Unit {$bacaan->unit->nomor_rumah} ({$bacaan->unit->nama_pemilik}) telah divalidasi oleh admin ({$bacaan->angka_meter} m³). Tagihan otomatis diterbitkan.",
                 'tipe' => 'valid',
                 'link' => route('admin.tagihan'),
                 'status_terkirim' => true,
@@ -239,12 +240,12 @@ class DashboardController extends Controller
 
             AuditLog::create([
                 'user_id' => $user->id,
-                'aktivitas' => "Memvalidasi data meter unit {$bacaan->unit->nomor_rumah} (Stand: {$bacaan->angka_meter} m³) - masuk antrean batch tagihan",
+                'aktivitas' => "Memvalidasi data meter unit {$bacaan->unit->nomor_rumah} (Stand: {$bacaan->angka_meter} m³) dan menerbitkan tagihan otomatis",
                 'ip_address' => $request->ip(),
                 'timestamp' => Carbon::now(),
             ]);
 
-            return redirect()->route('admin.terflag')->with('success', "Data meter Unit {$bacaan->unit->nomor_rumah} berhasil divalidasi dan masuk antrean batch tagihan.");
+            return redirect()->route('admin.terflag')->with('success', "Data meter Unit {$bacaan->unit->nomor_rumah} berhasil divalidasi dan tagihan otomatis diterbitkan.");
         }
 
         if ($action === 'edit') {
@@ -258,11 +259,13 @@ class DashboardController extends Controller
             $bacaan->catatan_anomali = 'Dikoreksi Admin: '.$catatan;
             $bacaan->save();
 
-            // Masuk antrean batch tagihan (tidak langsung dibuat tagihan individual sesuai permintaan user & alur batch)
+            $periodeBacaan = sprintf('%04d-%02d', (int) ($bacaan->tahun ?: now()->year), (int) ($bacaan->bulan ?: now()->month));
+            $batchTagihanService->generateSingleTagihan($bacaan, $periodeBacaan);
+
             Notifikasi::create([
                 'unit_id' => $bacaan->unit_id,
-                'judul' => 'Data Ter-flag Dikoreksi (Masuk Antrean Batch)',
-                'pesan' => "Unit {$bacaan->unit->nomor_rumah} dikoreksi dari {$angkaLama} m³ menjadi {$angkaBaru} m³. Siap diproses pada antrean batch tagihan.",
+                'judul' => 'Data Ter-flag Dikoreksi & Tagihan Terbit',
+                'pesan' => "Unit {$bacaan->unit->nomor_rumah} dikoreksi dari {$angkaLama} m³ menjadi {$angkaBaru} m³. Tagihan otomatis diterbitkan.",
                 'tipe' => 'valid',
                 'link' => route('admin.tagihan'),
                 'status_terkirim' => true,
@@ -272,12 +275,12 @@ class DashboardController extends Controller
 
             AuditLog::create([
                 'user_id' => $user->id,
-                'aktivitas' => "Mengoreksi angka meter unit {$bacaan->unit->nomor_rumah} dari {$angkaLama} m³ menjadi {$angkaBaru} m³ - masuk antrean batch tagihan",
+                'aktivitas' => "Mengoreksi angka meter unit {$bacaan->unit->nomor_rumah} dari {$angkaLama} m³ menjadi {$angkaBaru} m³ dan menerbitkan tagihan otomatis",
                 'ip_address' => $request->ip(),
                 'timestamp' => Carbon::now(),
             ]);
 
-            return redirect()->route('admin.terflag')->with('success', "Koreksi angka meter Unit {$bacaan->unit->nomor_rumah} berhasil disimpan dan masuk antrean batch tagihan.");
+            return redirect()->route('admin.terflag')->with('success', "Koreksi angka meter Unit {$bacaan->unit->nomor_rumah} berhasil disimpan dan tagihan otomatis diterbitkan.");
         }
 
         if ($action === 'reject') {
@@ -347,7 +350,7 @@ class DashboardController extends Controller
      * 3. Tagihan & Batch Processing
      * Sesuai SRS Page 10 & Lampiran B (c)
      */
-    public function tagihan(Request $request)
+    public function tagihan(Request $request, MeterPhotoStorageService $photoStorage)
     {
         $now = Carbon::now();
         $periodeStr = $now->translatedFormat('F Y');
@@ -453,8 +456,16 @@ class DashboardController extends Controller
             ->orderBy('id')
             ->get(['blok_konsumsi', 'batas_bawah', 'batas_atas', 'tarif_per_m3']);
 
+        $photoUrls = [];
+        foreach ($tagihans as $item) {
+            $photoUrls[$item->id] = $item->bacaanMeter
+                ? $photoStorage->resolvePublicUrl($item->bacaanMeter->foto_meter)
+                : null;
+        }
+
         return view('admin.tagihan', compact(
             'tagihans',
+            'photoUrls',
             'bloks',
             'allUnits',
             'tarifTiers',
@@ -470,7 +481,62 @@ class DashboardController extends Controller
     }
 
     /**
-     * Input Manual Tunggakan Bulan-Bulan Sebelumnya oleh Admin (Migrasi Data Lama)
+     * Koreksi Manual Angka Meter / Hasil OCR oleh Admin pada Halaman Tagihan
+     */
+    public function updateTagihanMeter(
+        Request $request,
+        int $id,
+        BatchTagihanService $batchTagihanService
+    ) {
+        $validated = $request->validate([
+            'angka_meter' => ['required', 'integer', 'min:0', 'max:9999999'],
+            'angka_meter_bulanlalu' => ['nullable', 'integer', 'min:0', 'max:9999999'],
+            'catatan' => ['nullable', 'string', 'max:500'],
+        ], [
+            'angka_meter.required' => 'Angka meter bulan ini wajib diisi.',
+            'angka_meter.integer' => 'Angka meter harus berupa bilangan bulat.',
+        ]);
+
+        $tagihan = Tagihan::with(['unit', 'bacaanMeter'])->findOrFail($id);
+
+        if ($tagihan->status_bayar === 'lunas') {
+            return redirect()
+                ->route('admin.tagihan')
+                ->with('error', 'Tagihan yang sudah lunas tidak dapat diubah angka meternya.');
+        }
+
+        $angkaLaluInput = isset($validated['angka_meter_bulanlalu'])
+            ? (int) $validated['angka_meter_bulanlalu']
+            : null;
+
+        if ($angkaLaluInput !== null && (int) $validated['angka_meter'] < $angkaLaluInput) {
+            return redirect()
+                ->route('admin.tagihan')
+                ->with('error', 'Angka meter bulan ini tidak boleh lebih kecil dari stand bulan lalu.');
+        }
+
+        $angkaLama = $tagihan->bacaanMeter?->angka_meter ?? $tagihan->volume_pemakaian;
+        $updated = $batchTagihanService->recalculateTagihanFromMeter(
+            $tagihan,
+            (int) $validated['angka_meter'],
+            $angkaLaluInput,
+            $validated['catatan'] ?? null
+        );
+
+        AuditLog::create([
+            'user_id' => Auth::id(),
+            'aktivitas' => "Mengoreksi manual angka meter Unit {$tagihan->unit->nomor_rumah} dari {$angkaLama} menjadi {$validated['angka_meter']} m³ (Pemakaian: {$updated->volume_pemakaian} m³, Total: Rp ".number_format((float) $updated->total_tagihan, 0, ',', '.').')',
+            'ip_address' => $request->ip(),
+            'timestamp' => Carbon::now(),
+        ]);
+
+        return redirect()
+            ->route('admin.tagihan')
+            ->with('success', "Angka meter Unit {$tagihan->unit->nomor_rumah} berhasil diperbarui ({$updated->volume_pemakaian} m³ • Rp ".number_format((float) $updated->total_tagihan, 0, ',', '.').').');
+    }
+
+    /**
+     * Input Manual Tagihan / Tunggakan oleh Admin untuk unit yang belum tercatat sistem
      */
     public function storeTagihanManual(Request $request, BatchTagihanService $batchTagihanService)
     {
@@ -478,14 +544,19 @@ class DashboardController extends Controller
             'unit_id' => ['required', 'integer', 'exists:unit_hunians,id'],
             'bulan' => ['required', 'integer', 'between:1,12'],
             'tahun' => ['required', 'integer', 'between:2020,2099'],
+            'angka_meter_bulanlalu' => ['nullable', 'integer', 'min:0', 'max:9999999'],
+            'angka_meter' => ['nullable', 'integer', 'min:0', 'max:9999999'],
             'volume_pemakaian' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'total_tagihan' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'denda' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'tgl_jatuh_tempo' => ['nullable', 'date'],
+            'catatan' => ['nullable', 'string', 'max:500'],
         ], [
             'unit_id.required' => 'Unit hunian wajib dipilih.',
             'unit_id.exists' => 'Unit hunian tidak ditemukan.',
-            'bulan.required' => 'Bulan periode tunggakan wajib dipilih.',
+            'bulan.required' => 'Bulan periode tagihan wajib dipilih.',
             'bulan.between' => 'Bulan periode harus antara 1 sampai 12.',
-            'tahun.required' => 'Tahun periode tunggakan wajib diisi.',
+            'tahun.required' => 'Tahun periode tagihan wajib diisi.',
         ]);
 
         $unit = UnitHunian::with('blok')->findOrFail((int) $validated['unit_id']);
@@ -507,19 +578,39 @@ class DashboardController extends Controller
                 ->with('error', "Tagihan untuk Unit {$unit->nomor_rumah} pada periode {$periodeLabel} sudah ada di sistem.");
         }
 
-        $hasManualNominal = $request->filled('total_tagihan') && (float) $validated['total_tagihan'] > 0;
-        $hasVolume = $request->filled('volume_pemakaian') && (int) $validated['volume_pemakaian'] >= 0;
+        $hasStandMeter = $request->filled('angka_meter');
+        $angkaLalu = $request->filled('angka_meter_bulanlalu') ? (int) $validated['angka_meter_bulanlalu'] : 0;
+        $angkaSekarang = $hasStandMeter ? (int) $validated['angka_meter'] : null;
 
-        if (! $hasManualNominal && ! $hasVolume) {
+        if ($hasStandMeter && $angkaSekarang < $angkaLalu) {
             return redirect()
                 ->back()
                 ->withInput()
                 ->withErrors([
-                    'total_tagihan' => 'Isi nominal tagihan pokok (Rp) atau volume pemakaian (m³) untuk menghitung otomatis.',
+                    'angka_meter' => 'Stand bulan ini tidak boleh lebih kecil dari stand bulan lalu.',
                 ]);
         }
 
-        $volume = $hasVolume ? (int) $validated['volume_pemakaian'] : 0;
+        $hasManualNominal = $request->filled('total_tagihan') && (float) $validated['total_tagihan'] > 0;
+        $hasVolume = $request->filled('volume_pemakaian') && (int) $validated['volume_pemakaian'] >= 0;
+
+        if (! $hasManualNominal && ! $hasVolume && ! $hasStandMeter) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->withErrors([
+                    'total_tagihan' => 'Isi stand meter, volume pemakaian (m³), atau nominal tagihan pokok (Rp).',
+                ]);
+        }
+
+        if ($hasVolume) {
+            $volume = (int) $validated['volume_pemakaian'];
+        } elseif ($hasStandMeter) {
+            $volume = max(0, $angkaSekarang - $angkaLalu);
+        } else {
+            $volume = 0;
+        }
+
         $defaultTarifId = TarifAir::query()->orderBy('batas_bawah')->orderBy('id')->value('id');
 
         if ($hasManualNominal) {
@@ -535,11 +626,40 @@ class DashboardController extends Controller
                 : $defaultTarifId;
         }
 
-        $denda = Tagihan::hitungDendaUntukPeriode($priode);
+        $bacaanId = null;
+        if ($hasStandMeter || $hasVolume) {
+            $bacaan = BacaanMeter::updateOrCreate(
+                [
+                    'unit_id' => $unit->id,
+                    'bulan' => $bulan,
+                    'tahun' => $tahun,
+                ],
+                [
+                    'user_id' => Auth::id(),
+                    'foto_meter' => 'manual_input.jpg',
+                    'angka_meter_bulanlalu' => $angkaLalu,
+                    'angka_meter' => $hasStandMeter ? $angkaSekarang : ($angkaLalu + $volume),
+                    'status_verifikasi' => 'valid',
+                    'is_ocr_corrected' => true,
+                    'catatan_anomali' => $request->filled('catatan')
+                        ? 'Input Tagihan Manual Admin: '.trim((string) $validated['catatan'])
+                        : 'Input Tagihan Manual Admin',
+                ]
+            );
+            $bacaanId = $bacaan->id;
+        }
+
+        $denda = $request->filled('denda')
+            ? (float) $validated['denda']
+            : (float) Tagihan::hitungDendaUntukPeriode($priode);
+
+        $tglJatuhTempo = $request->filled('tgl_jatuh_tempo')
+            ? Carbon::parse((string) $validated['tgl_jatuh_tempo'])->toDateString()
+            : $periodeDate->copy()->day(20)->toDateString();
 
         Tagihan::create([
             'unit_id' => $unit->id,
-            'bacaan_meter_id' => null,
+            'bacaan_meter_id' => $bacaanId,
             'tarif_id' => $tarifId,
             'priode' => $priode,
             'volume_pemakaian' => $volume,
@@ -549,21 +669,21 @@ class DashboardController extends Controller
             'total_tagihan' => $totalTagihan,
             'status_bayar' => 'belum_lunas',
             'tgl_terbit' => $periodeDate->copy()->startOfMonth()->toDateString(),
-            'tgl_jatuh_tempo' => $periodeDate->copy()->day(20)->toDateString(),
+            'tgl_jatuh_tempo' => $tglJatuhTempo,
         ]);
 
         $dendaInfo = $denda > 0 ? ' + Denda Rp '.number_format($denda, 0, ',', '.') : '';
 
         AuditLog::create([
             'user_id' => Auth::id(),
-            'aktivitas' => "Menambahkan tunggakan manual (migrasi data lama) Unit {$unit->nomor_rumah} periode {$periodeLabel} sebesar Rp ".number_format($totalTagihan, 0, ',', '.').$dendaInfo,
+            'aktivitas' => "Menambahkan tagihan manual Unit {$unit->nomor_rumah} periode {$periodeLabel} ({$volume} m³) sebesar Rp ".number_format($totalTagihan, 0, ',', '.').$dendaInfo,
             'ip_address' => $request->ip(),
             'timestamp' => Carbon::now(),
         ]);
 
         return redirect()
             ->route('admin.tagihan')
-            ->with('success', "Tunggakan manual Unit {$unit->nomor_rumah} periode {$periodeLabel} (Rp ".number_format($totalTagihan, 0, ',', '.').$dendaInfo.') berhasil ditambahkan.');
+            ->with('success', "Tagihan manual Unit {$unit->nomor_rumah} periode {$periodeLabel} (Rp ".number_format($totalTagihan, 0, ',', '.').$dendaInfo.') berhasil ditambahkan.');
     }
 
     /**
@@ -1328,19 +1448,12 @@ class DashboardController extends Controller
         RsaSignatureService $rsaSignatureService,
         BatchTagihanService $batchTagihanService
     ): array {
-        $signatureData = $rsaSignatureService->issueTagihanSignature($tagihan, request()->root());
-        $qrSvg = (string) QrCode::format('svg')
-            ->size(160)
-            ->margin(1)
-            ->errorCorrection('M')
-            ->generate($signatureData['qr_payload']);
-
         return [
-            'canonicalData' => $signatureData['canonical_data'],
-            'hashSha256' => $signatureData['hash_sha256'],
-            'signatureRsa' => $signatureData['signature_rsa'],
-            'qrPayload' => $signatureData['qr_payload'],
-            'qrSvg' => $qrSvg,
+            'canonicalData' => '',
+            'hashSha256' => '',
+            'signatureRsa' => '',
+            'qrPayload' => '',
+            'qrSvg' => '',
             'rincianTarif' => $batchTagihanService->hitungTagihanProgresif((float) ($tagihan->volume_pemakaian ?? 0)),
         ];
     }
