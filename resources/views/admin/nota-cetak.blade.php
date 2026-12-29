@@ -44,15 +44,15 @@
             text-align: center;
         }
 
-        /* PRINT STYLES - KHUSUS CETAK 1 HALAMAN LANDSCAPE PENUH */
+        /* PRINT STYLES - CONTINUOUS FORM 9,5 x 11 INCI (TEPI 0,5 INCI = JALUR LUBANG) */
         @page {
-            size: A5 landscape;
-            margin: 5mm 7mm;
+            size: 9.5in 11in;
+            margin: 0.3in 0.75in;
         }
         @media print {
             html, body {
                 width: 100% !important;
-                height: 100% !important;
+                height: auto !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 background: #FFFFFF !important;
@@ -82,8 +82,8 @@
             }
             .nota-table th,
             .nota-table td {
-                padding: 2px 4px !important;
-                font-size: 10px !important;
+                padding: 3px 5px !important;
+                font-size: 11px !important;
                 line-height: 1.25 !important;
                 border: 1px solid #334155 !important;
             }

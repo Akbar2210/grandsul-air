@@ -275,8 +275,27 @@ class PerbaikanTagihanTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->assertSame([$pokok + 10000, $pokok + 10000, $pokok], Pembayaran::orderBy('tagihan_id')->pluck('jumlah_bayar')->map(fn ($j) => (float) $j)->all());
-        $this->assertSame('application/pdf', $this->actingAs($this->admin)
-            ->get(route('admin.tagihan.nota', ['id' => $okt->id, 'format' => 'pdf']))->assertOk()->headers->get('content-type'));
+        $nota = $this->actingAs($this->admin)->get(route('admin.tagihan.nota', ['id' => $okt->id, 'format' => 'pdf']))->assertOk();
+        $this->assertSame('application/pdf', $nota->headers->get('content-type'));
+        // Kertas 9,5 x 11 inci (684 x 792 pt), satu halaman
+        $this->assertMatchesRegularExpression('/MediaBox \[0\.000 0\.000 684\.000 792\.000\]/', $nota->getContent());
+        $this->assertSame(1, preg_match_all('#/Type /Page\b#', $nota->getContent()));
+    }
+
+    public function test_tagihan_massal_desember_bisa_diterbitkan_di_bulan_januari(): void
+    {
+        $this->bacaan(11, 80, 90);
+        $this->bacaan(12, 90, 100);
+        Carbon::setTestNow(Carbon::parse('2027-01-10 10:00'));
+        $tombol = 'Terbitkan Tagihan Desember 2026';
+
+        $this->actingAs($this->admin)->get(route('admin.tagihan'))
+            ->assertOk()->assertSee($tombol)->assertDontSee('Terbitkan Tagihan November');
+
+        $this->actingAs($this->admin)->post(route('admin.tagihan.batch'), ['periode' => '2026-12']);
+
+        $this->assertSame(['2026-12'], Tagihan::pluck('priode')->all());
+        $this->actingAs($this->admin)->get(route('admin.tagihan'))->assertDontSee($tombol);
     }
 
     private function manual(array $data)

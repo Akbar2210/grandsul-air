@@ -235,7 +235,31 @@
         </form>
     </div>
 
-    {{-- Panel Batch Tagihan disembunyikan karena tagihan otomatis terbit setiap data meter valid masuk --}}
+    {{-- Tagihan terbit otomatis saat petugas mencatat; panel ini untuk bacaan yang masuk lewat impor --}}
+    @if($isBatchRunning)
+        <div class="px-4 py-3 bg-white border border-[#CBD5E1] rounded-xl text-sm font-medium text-[#0F172A] shadow-xs"
+             x-init="setTimeout(() => window.location.href = {{ Js::from(route('admin.tagihan', ['batch_id' => $activeBatchId, 'periode' => $selectedPeriode ?: null])) }}, 3000)">
+            Sedang menerbitkan tagihan. Halaman ini dimuat ulang otomatis.
+        </div>
+    @elseif($periodeBelumDitagih)
+        <div class="bg-white rounded-xl border border-[#CBD5E1] p-4 sm:p-5 shadow-sm space-y-3">
+            <div>
+                <h3 class="text-sm font-bold text-[#0F172A]">Tagihan Massal</h3>
+                <p class="text-[11px] text-[#64748B] mt-0.5">Ada angka meter yang sudah valid tetapi tagihannya belum terbit.</p>
+            </div>
+            @foreach($periodeBelumDitagih as $ym => $info)
+            <form action="{{ route('admin.tagihan.batch') }}" method="POST" class="flex flex-wrap items-center justify-between gap-3"
+                  onsubmit="if (! confirm({{ Js::from("Terbitkan {$info['jumlah']} tagihan untuk {$info['label']}?") }})) return false; this.querySelector('button').disabled = true;">
+                @csrf
+                <input type="hidden" name="periode" value="{{ $ym }}">
+                <span class="text-xs font-semibold text-[#334155]">{{ $info['label'] }}: {{ $info['jumlah'] }} unit belum ditagih</span>
+                <button type="submit" class="btn-cyan-cta px-4 py-2.5 text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap disabled:opacity-60">
+                    Terbitkan Tagihan {{ $info['label'] }}
+                </button>
+            </form>
+            @endforeach
+        </div>
+    @endif
 
     {{-- ==================== TABEL DAFTAR TAGIHAN ==================== --}}
     <div class="bg-white rounded-xl border border-[#CBD5E1] shadow-sm overflow-hidden">
