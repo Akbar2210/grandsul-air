@@ -92,8 +92,8 @@ class PetugasRiwayatTest extends TestCase
 
     public function test_petugas_can_view_own_detail_with_photo_gps_and_rejection_reason(): void
     {
-        Storage::fake('public');
-        Storage::disk('public')->put('bacaan_meters/unit-a12.jpg', 'fake-image-bytes');
+        Storage::fake('local');
+        Storage::disk('local')->put('bacaan_meters/unit-a12.jpg', 'fake-image-bytes');
 
         $petugas = User::factory()->create(['name' => 'Rahmat']);
         $petugas->assignRole('petugas');
@@ -129,7 +129,7 @@ class PetugasRiwayatTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Foto Bukti Meteran');
-        $response->assertSee('storage/bacaan_meters/unit-a12.jpg');
+        $response->assertSee('foto-meter/bacaan_meters/unit-a12.jpg');
         $response->assertSee('A-12');
         $response->assertSee('Budi Santoso');
         $response->assertSee('4.224');

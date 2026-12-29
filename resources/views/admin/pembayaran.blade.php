@@ -62,7 +62,6 @@
     currentVol: {{ (float) ($initialActiveBill['vol'] ?? $selectedTagihan?->volume_pemakaian ?? 0) }},
     jumlahBayar: {{ (float) ($initialActiveBill['total'] ?? ($selectedTagihan ? $selectedTagihan->getSisaKewajiban() : 0)) }},
     metode: 'Tunai',
-    statusResult: 'lunas',
     searchKeyword: '',
     showSuccessAlert: true,
 
@@ -88,7 +87,6 @@
             this.currentKode = '—';
             this.currentPeriode = 'Pilih bulan';
             this.jumlahBayar = 0;
-            this.cekStatus();
             return;
         }
 
@@ -106,7 +104,6 @@
             this.currentPeriode = list[0].periode + ' s/d ' + list[list.length - 1].periode;
         }
 
-        this.cekStatus();
     },
 
     pickBill(b) {
@@ -156,18 +153,6 @@
         this.syncTotals();
     },
 
-    setExactTotal() {
-        this.jumlahBayar = this.currentTotal;
-        this.cekStatus();
-    },
-
-    cekStatus() {
-        if (this.jumlahBayar >= this.currentTotal && this.currentTotal > 0) {
-            this.statusResult = 'lunas';
-        } else {
-            this.statusResult = 'sebagian';
-        }
-    },
 
     formatRupiah(num) {
         return 'Rp ' + Number(num || 0).toLocaleString('id-ID');
@@ -389,8 +374,9 @@
                     </div>
                     <div>
                         <label class="font-bold text-[#0F172A] block mb-1">Nominal Bayar (Rp) <span class="text-[#DC2626]">*</span></label>
-                        <input type="number" name="jumlah_bayar" x-model.number="jumlahBayar" @input="cekStatus()" placeholder="0" required
-                               class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-bold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] font-mono tabular-nums">
+                        <input type="number" name="jumlah_bayar" x-model.number="jumlahBayar" placeholder="0" required readonly title="Pembayaran harus lunas"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-bold text-[#0F172A] bg-[#F1F5F9] focus:outline-none font-mono tabular-nums">
+                        <p class="text-[10px] text-[#64748B] mt-1">Terisi otomatis sesuai tagihan; pembayaran harus lunas.</p>
                     </div>
                 </div>
 
@@ -624,8 +610,8 @@
 
                     <div class="p-6 space-y-5">
                         <div class="text-center">
-                            <p class="text-sm font-bold text-[#0F172A]">Apakah Anda ingin mencetak Nota Kriptografis sekarang?</p>
-                            <p class="mt-1 text-xs text-[#64748B]">Nota dilengkapi QR Tanda Tangan Digital terenkripsi RSA-2048 &amp; SHA-256. Anda juga bisa mencetaknya kapan saja lewat menu Riwayat Pembayaran.</p>
+                            <p class="text-sm font-bold text-[#0F172A]">Apakah Anda ingin mencetak Nota sekarang?</p>
+                            <p class="mt-1 text-xs text-[#64748B]">Anda juga bisa mencetaknya kapan saja lewat menu Riwayat Pembayaran.</p>
                         </div>
 
                         @if(count($notaPrompt['notas']) === 1)

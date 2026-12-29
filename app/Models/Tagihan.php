@@ -113,9 +113,4 @@ class Tagihan extends Model
     {
         return $this->hasMany(Pembayaran::class, 'tagihan_id');
     }
-
-    public function digitalSignature()
-    {
-        return $this->hasOne(DigitalSignature::class, 'tagihan_id');
-    }
 }

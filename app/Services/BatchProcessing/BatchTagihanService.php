@@ -6,7 +6,6 @@ use App\Models\BacaanMeter;
 use App\Models\Tagihan;
 use App\Models\TarifAir;
 use App\Models\UnitHunian;
-use App\Services\CyberSecurity\RsaSignatureService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -21,10 +20,6 @@ class BatchTagihanService
 
     // Biaya beban / administrasi tetap per bulan (Rp 11.000)
     public const BIAYA_BEBAN_ADMIN = 11000;
-
-    public function __construct(
-        private RsaSignatureService $rsaSignatureService,
-    ) {}
 
     // ========================================================================
     // BAGIAN 1: EKSEKUSI PEMROSESAN TAGIHAN MASSAL (BATCH BILLING)
@@ -96,8 +91,7 @@ class BatchTagihanService
         $tiers = $this->loadTarifTiers();
 
         foreach ($bacaans as $bacaan) {
-            $isStandAwal = ((float) $bacaan->angka_meter_bulanlalu <= 0);
-            $volume = $isStandAwal ? 0 : max(0, (int) $bacaan->angka_meter - (int) $bacaan->angka_meter_bulanlalu);
+            $volume = $bacaan->pemakaian();
             $kalkulasi = $this->hitungTagihanProgresif($volume, $tiers);
 
             $rowsToInsert[] = [
@@ -123,7 +117,7 @@ class BatchTagihanService
         if ($tagihanBaru > 0) {
             DB::transaction(function () use ($rowsToInsert) {
                 foreach (array_chunk($rowsToInsert, 250) as $chunk) {
-                    Tagihan::query()->insert($chunk);
+                    Tagihan::query()->insertOrIgnore($chunk);
                 }
             });
         }
@@ -229,8 +223,7 @@ class BatchTagihanService
                 continue;
             }
 
-            $isStandAwal = ((float) $bacaan->angka_meter_bulanlalu <= 0);
-            $volume = $isStandAwal ? 0 : max(0, (int) $bacaan->angka_meter - (int) $bacaan->angka_meter_bulanlalu);
+            $volume = $bacaan->pemakaian();
             $kalkulasi = $this->hitungTagihanProgresif($volume, $tiers);
 
             $rowsToInsert[] = [
@@ -256,7 +249,7 @@ class BatchTagihanService
         }
 
         DB::transaction(function () use ($rowsToInsert): void {
-            Tagihan::query()->insert($rowsToInsert);
+            Tagihan::query()->insertOrIgnore($rowsToInsert);
         });
 
         return count($rowsToInsert);
@@ -280,22 +273,36 @@ class BatchTagihanService
         // Cegah tagihan ganda untuk rumah yang sama di bulan yang sama
         $cekTagihan = Tagihan::where('unit_id', $bacaan->unit_id)->where('priode', $targetPeriode)->first();
         if ($cekTagihan) {
+            // Catatan meter yang sama dikoreksi: perbarui tagihannya selama belum dibayar.
+            if ((int) $cekTagihan->bacaan_meter_id === (int) $bacaan->id
+                && $cekTagihan->status_bayar === 'belum_lunas'
+                && (int) $cekTagihan->volume_pemakaian !== (int) $bacaan->pemakaian()
+                && $cekTagihan->getTotalTerbayar() <= 0) {
+                $ulang = $this->hitungTagihanProgresif($bacaan->pemakaian());
+                $cekTagihan->update([
+                    'tarif_id' => $ulang['tarif_utama_id'],
+                    'volume_pemakaian' => $ulang['volume_total'],
+                    'biaya_admin' => $ulang['biaya_admin'],
+                    'total_tagihan' => $ulang['total_tagihan'],
+                ]);
+            }
+
             return $cekTagihan;
         }
 
         // Hitung pemakaian air: Stand Akhir Bulan Ini - Stand Awal Bulan Lalu
-        $isStandAwal = ((float) $bacaan->angka_meter_bulanlalu <= 0);
-        $volume = $isStandAwal ? 0 : max(0, (int) $bacaan->angka_meter - (int) $bacaan->angka_meter_bulanlalu);
+        $volume = $bacaan->pemakaian();
 
         // Hitung nominal menggunakan rumus tarif progresif bertingkat + biaya beban
         $kalkulasi = $this->hitungTagihanProgresif($volume);
 
         // Simpan data tagihan resmi ke database dengan status awal belum_lunas
-        return Tagihan::create([
+        return Tagihan::createOrFirst([
             'unit_id' => $bacaan->unit_id,
+            'priode' => $targetPeriode,
+        ], [
             'bacaan_meter_id' => $bacaan->id,
             'tarif_id' => $kalkulasi['tarif_utama_id'],
-            'priode' => $targetPeriode,
             'volume_pemakaian' => $kalkulasi['volume_total'],
             'denda' => 0,
             'biaya_admin' => $kalkulasi['biaya_admin'],
@@ -332,14 +339,25 @@ class BatchTagihanService
             $angkaLalu = $angkaMeterLaluBaru ?? 0;
         }
 
-        $isStandAwal = ($bacaan !== null && $angkaLalu <= 0);
-        $volume = $isStandAwal ? 0 : max(0, $angkaMeterBaru - $angkaLalu);
+        $volume = $bacaan ? $bacaan->pemakaian() : max(0, $angkaMeterBaru - $angkaLalu);
         $kalkulasi = $this->hitungTagihanProgresif($volume);
 
         $tagihan->tarif_id = $kalkulasi['tarif_utama_id'];
         $tagihan->volume_pemakaian = $kalkulasi['volume_total'];
         $tagihan->biaya_admin = $kalkulasi['biaya_admin'];
         $tagihan->total_tagihan = $kalkulasi['total_tagihan'];
+
+        // Sesuaikan status bila tagihan sudah pernah dicicil
+        $terbayar = $tagihan->getTotalTerbayar();
+        if ($terbayar > 0) {
+            $denda = $tagihan->getDendaEfektif();
+            $lunas = $terbayar >= (float) $tagihan->total_tagihan + $denda;
+            $tagihan->status_bayar = $lunas ? 'lunas' : 'sebagian';
+            if ($lunas) {
+                $tagihan->denda = $denda;
+            }
+        }
+
         $tagihan->save();
 
         return $tagihan;
@@ -355,9 +373,9 @@ class BatchTagihanService
      * @var array<int, array{blok: string, batas_bawah: int, batas_atas: int|null, tarif_per_m3: float}>
      */
     private const DEFAULT_TARIF_TIERS = [
-        ['blok' => '0 - 10 m³', 'batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 2000.0],
-        ['blok' => '11 - 20 m³', 'batas_bawah' => 11, 'batas_atas' => 20, 'tarif_per_m3' => 3000.0],
-        ['blok' => '> 20 m³', 'batas_bawah' => 21, 'batas_atas' => null, 'tarif_per_m3' => 5000.0],
+        ['blok' => '0 - 10 m³', 'batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 5000.0],
+        ['blok' => '11 - 20 m³', 'batas_bawah' => 11, 'batas_atas' => 20, 'tarif_per_m3' => 6000.0],
+        ['blok' => '> 20 m³', 'batas_bawah' => 21, 'batas_atas' => null, 'tarif_per_m3' => 7000.0],
     ];
 
     /**
@@ -416,7 +434,7 @@ class BatchTagihanService
             'harga_air' => $hargaAir,
             'biaya_admin' => $biayaAdmin,
             'total_tagihan' => $totalTagihan,
-            'tarif_utama_id' => (int) ($activeTiers->first()?->id ?? 1),
+            'tarif_utama_id' => $activeTiers->first()?->id,
             'rincian_blok' => $rincianBlok,
         ];
     }
@@ -498,7 +516,7 @@ class BatchTagihanService
      */
     public function getDaftarSuratOtomatis(): Collection
     {
-        return Tagihan::with(['unit.blok'])
+        return Tagihan::with(['unit.blok', 'pembayarans'])
             ->where('status_bayar', '!=', 'lunas')
             ->orderBy('priode', 'asc')
             ->get()
@@ -515,7 +533,7 @@ class BatchTagihanService
     public function getSuratUntukUnit(int $unitId): ?array
     {
         $unit = UnitHunian::with('blok')->find($unitId);
-        $tagihans = Tagihan::where('unit_id', $unitId)->where('status_bayar', '!=', 'lunas')->orderBy('priode', 'asc')->get();
+        $tagihans = Tagihan::with('pembayarans')->where('unit_id', $unitId)->where('status_bayar', '!=', 'lunas')->orderBy('priode', 'asc')->get();
 
         return ($unit && $tagihans->count() >= self::MIN_BULAN_TUNGGAKAN)
             ? $this->buildSuratPayload($unit, $tagihans)
@@ -548,7 +566,8 @@ class BatchTagihanService
         // Denda dihitung berdasarkan aturan keterlambatan >= 2 bulan (Rp 10.000 per tagihan yang kena denda)
         $bulanDenda = $tagihans->filter(fn (Tagihan $t): bool => $t->getDendaEfektif($now) > 0)->count();
         $totalDenda = (float) $tagihans->sum(fn (Tagihan $t): float => $t->getDendaEfektif($now));
-        $grandTotal = $totalPokok + $totalDenda;
+        $totalTerbayar = (float) $tagihans->sum(fn (Tagihan $t): float => $t->getTotalTerbayar());
+        $grandTotal = (float) $tagihans->sum(fn (Tagihan $t): float => $t->getSisaKewajiban($now));
 
         // Penomoran resmi surat developer: No. [ID]/J-DEV/GS/[Romawi Bulan]/[Tahun]
         $romawi = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][$now->month - 1] ?? 'XI';
@@ -579,6 +598,7 @@ class BatchTagihanService
             'jumlah_bulan_denda' => $bulanDenda,
             'denda_per_bulan' => self::DENDA_PER_BULAN,
             'total_denda' => $totalDenda,
+            'total_terbayar' => $totalTerbayar,
             'grand_total' => $grandTotal,
             'batas_pembayaran' => $now->copy()->endOfMonth()->translatedFormat('d F Y'),
             'tanggal_surat' => $now->translatedFormat('d F Y'),

@@ -37,7 +37,7 @@ class BatchTagihanTest extends TestCase
             'blok_konsumsi' => '0 - 10 m³',
             'batas_bawah' => 0,
             'batas_atas' => 10,
-            'tarif_per_m3' => 2000,
+            'tarif_per_m3' => 5000,
         ]);
 
         $unitA05 = UnitHunian::query()->create([
@@ -56,7 +56,7 @@ class BatchTagihanTest extends TestCase
             'bulan' => 10,
             'tahun' => 2026,
             'angka_meter_bulanlalu' => 2112,
-            'angka_meter' => 2126, // 14 m³ -> (10*2000) + (4*3000) + 11000 = 43.000
+            'angka_meter' => 2126, // 14 m³ -> (10*5000) + (4*6000) + 11000 = 85.000
             'status_verifikasi' => 'valid',
             'gps_unverified' => false,
         ]);
@@ -77,7 +77,7 @@ class BatchTagihanTest extends TestCase
         $this->assertNotNull($tagihan);
         $this->assertSame(14, (int) $tagihan->volume_pemakaian);
         $this->assertEquals(11000.0, (float) $tagihan->biaya_admin);
-        $this->assertEquals(43000.0, (float) $tagihan->total_tagihan);
+        $this->assertEquals(85000.0, (float) $tagihan->total_tagihan);
         $this->assertSame('belum_lunas', $tagihan->status_bayar);
 
         $this->assertDatabaseHas('notifikasis', [

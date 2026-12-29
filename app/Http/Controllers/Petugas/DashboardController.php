@@ -15,6 +15,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
 class DashboardController extends Controller
 {
@@ -285,30 +286,11 @@ class DashboardController extends Controller
         if ($selectedUnit) {
             $bacaanAktifUnit = $selectedUnit->bacaanMeters->first();
 
-            $lastMonth = $now->copy()->subMonth();
-            $bacaanBulanLalu = BacaanMeter::where('unit_id', $selectedUnit->id)
-                ->where('bulan', $lastMonth->month)
-                ->where('tahun', $lastMonth->year)
-                ->first();
-
-            if (! $bacaanBulanLalu) {
-                $bacaanBulanLalu = BacaanMeter::where('unit_id', $selectedUnit->id)
-                    ->where(function ($q) use ($currentYear, $currentMonth) {
-                        $q->where('tahun', '<', $currentYear)
-                            ->orWhere(function ($q2) use ($currentYear, $currentMonth) {
-                                $q2->where('tahun', $currentYear)
-                                    ->where('bulan', '<', $currentMonth);
-                            });
-                    })
-                    ->orderBy('tahun', 'desc')
-                    ->orderBy('bulan', 'desc')
-                    ->first();
-            }
+            $bacaanBulanLalu = BacaanMeter::patokanSebelum($selectedUnit->id, $currentYear, $currentMonth);
 
             if ($bacaanBulanLalu && $bacaanBulanLalu->angka_meter !== null) {
                 $angkaLalu = (float) $bacaanBulanLalu->angka_meter;
-            } elseif ($selectedUnit->nomor_rumah === 'A-03') {
-                $angkaLalu = 4198.0;
+
             } else {
                 $angkaLalu = 0.0;
             }
@@ -449,6 +431,12 @@ class DashboardController extends Controller
         $ocrResult['distance_meters'] = $gpsCheck['distance_meters'] ?? 0.0;
         $ocrResult['gps_message'] = $gpsCheck['message'] ?? '';
 
+        // Diingat di server agar tanda "confidence rendah" tidak bisa dilewati dari browser.
+        session()->put("ocr_scan.{$unit->id}", [
+            'digits' => ($ocrResult['success'] ?? false) ? ($ocrResult['suggested_digits'] ?? null) : null,
+            'confidence' => ($ocrResult['success'] ?? false) ? (float) ($ocrResult['confidence_score'] ?: 95) : 0.0,
+        ]);
+
         return response()->json($ocrResult);
     }
 
@@ -464,7 +452,9 @@ class DashboardController extends Controller
             'foto_meter' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:15360',
             'latitude' => 'nullable|numeric',
             'longitude' => 'nullable|numeric',
-            'catatan' => 'nullable|string|max:500',
+            'catatan' => [Rule::requiredIf(! $request->hasFile('foto_meter')), 'nullable', 'string', 'max:500'],
+        ], [
+            'catatan.required' => 'Alasan wajib diisi bila meteran disimpan tanpa foto.',
         ]);
 
         $user = Auth::user();
@@ -511,31 +501,19 @@ class DashboardController extends Controller
         // 2. Unit tanpa koordinat dibiarkan tetap fleksibel mengikuti daftar lokasi kawasan resmi (tidak dikunci ke 1 titik)
 
         // 3. Angka meter bulan lalu
-        $lastMonth = $now->copy()->subMonth();
-        $bacaanLalu = BacaanMeter::where('unit_id', $unit->id)
-            ->where('bulan', $lastMonth->month)
-            ->where('tahun', $lastMonth->year)
-            ->first();
-
-        if (! $bacaanLalu) {
-            $bacaanLalu = BacaanMeter::where('unit_id', $unit->id)
-                ->where(function ($q) use ($currentYear, $currentMonth) {
-                    $q->where('tahun', '<', $currentYear)
-                        ->orWhere(function ($q2) use ($currentYear, $currentMonth) {
-                            $q2->where('tahun', $currentYear)
-                                ->where('bulan', '<', $currentMonth);
-                        });
-                })
-                ->orderBy('tahun', 'desc')
-                ->orderBy('bulan', 'desc')
-                ->first();
-        }
+        $bacaanLalu = BacaanMeter::patokanSebelum($unit->id, $currentYear, $currentMonth);
 
         $isFirstReading = ($bacaanLalu === null);
         $angkaBulanLalu = $bacaanLalu ? (float) $bacaanLalu->angka_meter : 0.0;
         $angkaSekarang = (float) $request->angka_meter;
         $confidenceScore = $request->filled('confidence_score') ? (float) $request->confidence_score : null;
         $isOcrCorrected = $request->boolean('is_ocr_corrected');
+
+        $scan = $request->hasFile('foto_meter') ? session()->pull("ocr_scan.{$unit->id}") : null;
+        if ($scan !== null) {
+            $confidenceScore = (float) $scan['confidence'];
+            $isOcrCorrected = $scan['digits'] !== null && (int) $scan['digits'] !== (int) $angkaSekarang;
+        }
 
         // Evaluasi anomali
         $anomalyResult = $ocrMeterService->evaluateReadingAnomaly(
@@ -557,6 +535,10 @@ class DashboardController extends Controller
             $fotoPath = $photoStorage->storeUploadedPhoto($request->file('foto_meter'));
         }
 
+        $catatanBacaan = $fotoPath
+            ? ($catatanAnomali ?? $request->catatan)
+            : implode(' | ', array_filter([$catatanAnomali, 'Tanpa foto: '.$request->catatan]));
+
         // 5. Simpan baru atau perbarui catatan yang ditolak sebelumnya
         if ($existing) {
             $oldFotoPath = $existing->foto_meter;
@@ -574,7 +556,7 @@ class DashboardController extends Controller
             $existing->gps_unverified = $gpsCheck['gps_unverified'] ?? false;
             $existing->confidence_score = $confidenceScore ?? $existing->confidence_score;
             $existing->is_ocr_corrected = $isOcrCorrected;
-            $existing->catatan_anomali = $catatanAnomali ?? $request->catatan;
+            $existing->catatan_anomali = $catatanBacaan;
             $existing->alasan_penolakan = null; // Reset alasan penolakan setelah diperbaiki
             $existing->save();
             $bacaan = $existing;
@@ -587,7 +569,7 @@ class DashboardController extends Controller
             $bacaan = BacaanMeter::create([
                 'unit_id' => $unit->id,
                 'user_id' => $user->id,
-                'foto_meter' => $fotoPath ?? 'sample_meter.jpg',
+                'foto_meter' => $fotoPath ?? MeterPhotoStorageService::NO_PHOTO,
                 'bulan' => $currentMonth,
                 'tahun' => $currentYear,
                 'angka_meter_bulanlalu' => (int) $angkaBulanLalu,
@@ -598,7 +580,7 @@ class DashboardController extends Controller
                 'gps_unverified' => $gpsCheck['gps_unverified'] ?? false,
                 'confidence_score' => $confidenceScore,
                 'is_ocr_corrected' => $isOcrCorrected,
-                'catatan_anomali' => $catatanAnomali ?? $request->catatan,
+                'catatan_anomali' => $catatanBacaan,
                 'alasan_penolakan' => null,
             ]);
         }

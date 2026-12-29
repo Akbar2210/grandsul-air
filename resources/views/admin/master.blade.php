@@ -937,7 +937,7 @@
 
                 <div>
                     <label class="block font-bold text-[#0F172A] mb-1">Kata Sandi (Password) <span class="text-[#E11D48]">*</span></label>
-                    <input type="password" name="password" x-model="petugasData.password" placeholder="Minimal 6 karakter" required minlength="6"
+                    <input type="password" name="password" x-model="petugasData.password" placeholder="Minimal 8 karakter" required minlength="8"
                            class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-mono text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]">
                 </div>
 
@@ -1039,7 +1039,7 @@
 
                 <div>
                     <label class="block font-bold text-[#0F172A] mb-1">Kata Sandi Baru (Opsional)</label>
-                    <input type="password" name="password" x-model="petugasData.password" placeholder="Kosongkan jika tidak ingin mengubah password" minlength="6"
+                    <input type="password" name="password" x-model="petugasData.password" placeholder="Kosongkan jika tidak ingin mengubah password" minlength="8"
                            class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-mono text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]">
                     <span class="text-[11px] text-[#64748B] mt-1 block">Isi hanya jika ingin mengganti kata sandi akun petugas ini.</span>
                 </div>

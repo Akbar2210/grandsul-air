@@ -198,6 +198,13 @@
                 <td class="rp border-b">Rp.</td>
                 <td class="nominal border-b">{{ number_format($surat['total_denda'], 0, ',', '.') }},-</td>
             </tr>
+            @if(($surat['total_terbayar'] ?? 0) > 0)
+            <tr>
+                <td class="label">3. &nbsp; Sudah Dibayar (dikurangkan)</td>
+                <td class="rp">Rp.</td>
+                <td class="nominal">-{{ number_format($surat['total_terbayar'], 0, ',', '.') }},-</td>
+            </tr>
+            @endif
             <tr class="total-row">
                 <td class="label" style="text-align: right; padding-right: 12px;">Total</td>
                 <td class="rp">Rp.</td>

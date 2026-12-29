@@ -529,11 +529,18 @@
                     </div>
                 </div>
 
+                {{-- Alasan wajib bila tanpa foto --}}
+                <div x-show="!photoFile" class="bg-white border border-[#CBD5E1] rounded-2xl p-3.5 shadow-xs space-y-1.5">
+                    <label for="catatan_input" class="block text-xs font-bold text-[#0F172A]">Alasan tanpa foto (wajib bila meteran tidak bisa difoto)</label>
+                    <input id="catatan_input" type="text" name="catatan" x-model="catatan" maxlength="500" placeholder="Contoh: kaca meter buram" class="w-full h-10 px-3 border border-[#CBD5E1] rounded-xl text-sm bg-[#F8FAFC]">
+                    @error('catatan') <p class="text-xs text-[#B91C1C]">{{ $message }}</p> @enderror
+                </div>
+
                 {{-- ==================== 6. TOMBOL SIMPAN PENCATATAN ==================== --}}
                 <div>
                     <button
                         type="submit"
-                        :disabled="!selectedUnit || !angkaMeter || isSubmitting"
+                        :disabled="!selectedUnit || !angkaMeter || isSubmitting || (!photoFile && !catatan.trim() && !isUnitAlreadyRecorded)"
                         class="w-full py-3.5 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] disabled:bg-[#CBD5E1] disabled:cursor-not-allowed text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
                     >
                         <svg x-show="!isSubmitting" class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -543,7 +550,7 @@
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
-                        <span x-text="isSubmitting ? 'Menyimpan Pencatatan...' : (!angkaMeter ? 'Masukkan Angka Meteran' : 'Simpan Pembacaan Meter')"></span>
+                        <span x-text="isSubmitting ? 'Menyimpan Pencatatan...' : (!angkaMeter ? 'Masukkan Angka Meteran' : (!photoFile && !catatan.trim() ? 'Foto Meter atau Isi Alasan' : 'Simpan Pembacaan Meter'))"></span>
                     </button>
                 </div>
             </form>
@@ -570,6 +577,7 @@
             mediaStream: null,
             photoPreview: null,
             photoFile: null,
+            catatan: @json(old('catatan', '')),
 
             // OCR & AI Vision
             isOcrProcessing: false,
@@ -802,6 +810,7 @@
                 this.angkaMeter = u.angka_sekarang ? u.angka_sekarang.toString() : '';
                 this.photoPreview = u.foto_meter_url || null;
                 this.photoFile = null;
+                this.catatan = '';
                 this.isOcrProcessing = false;
                 this.ocrDone = false;
                 this.ocrSuggestedDigits = null;
@@ -864,7 +873,7 @@
                 if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
                     try {
                         const stream = await navigator.mediaDevices.getUserMedia({
-                            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
+                            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
                             audio: false
                         });
                         this.mediaStream = stream;
@@ -900,7 +909,7 @@
                 this.isOcrProcessing = true;
                 this.ocrDone = false;
 
-                const maxDim = 512;
+                const maxDim = 1600; // jangan diperkecil: angka roller butuh detail
                 let width = video.videoWidth || 640;
                 let height = video.videoHeight || 480;
                 if (width > maxDim || height > maxDim) {
@@ -933,7 +942,7 @@
                         } catch (e) {}
                         this.runOcrProcess();
                     }
-                }, 'image/jpeg', 0.50);
+                }, 'image/jpeg', 0.80);
 
                 this.stopLiveCamera();
             },
@@ -951,7 +960,7 @@
                 const img = new Image();
                 img.onload = () => {
                     const canvas = document.createElement('canvas');
-                    const maxDim = 512;
+                    const maxDim = 1600; // jangan diperkecil: angka roller butuh detail
                     let w = img.width;
                     let h = img.height;
                     if (w > maxDim || h > maxDim) {
@@ -984,7 +993,7 @@
                             } catch (err) {}
                             this.runOcrProcess();
                         }
-                    }, 'image/jpeg', 0.50);
+                    }, 'image/jpeg', 0.80);
                 };
                 img.onerror = () => {
                     if (this.photoPreview && this.photoPreview.startsWith('blob:')) {
@@ -1028,6 +1037,7 @@
                 }
                 this.photoPreview = null;
                 this.photoFile = null;
+                this.catatan = '';
                 this.isOcrProcessing = false;
                 this.ocrDone = false;
                 this.ocrSuggestedDigits = null;

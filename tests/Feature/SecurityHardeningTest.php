@@ -4,11 +4,8 @@ namespace Tests\Feature;
 
 use App\Models\BlokHunian;
 use App\Models\Notifikasi;
-use App\Models\Tagihan;
-use App\Models\TarifAir;
 use App\Models\UnitHunian;
 use App\Models\User;
-use App\Services\CyberSecurity\RsaSignatureService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
@@ -25,57 +22,6 @@ class SecurityHardeningTest extends TestCase
 
         Role::firstOrCreate(['name' => 'admin']);
         Role::firstOrCreate(['name' => 'petugas']);
-    }
-
-    public function test_verifikasi_nota_rejects_requests_without_hash_or_signature_and_prevents_enumeration(): void
-    {
-        $blok = BlokHunian::create(['nama_blok' => 'Blok A']);
-        $unit = UnitHunian::create([
-            'blok_id' => $blok->id,
-            'nomor_rumah' => 'A-09',
-            'nama_pemilik' => 'Rahmat Hidayat',
-            'nomor_wa' => '081200000009',
-            'status_huni' => 'Dihuni',
-        ]);
-        $tarif = TarifAir::create([
-            'blok_konsumsi' => '0 - 10 m³',
-            'batas_bawah' => 0,
-            'batas_atas' => 10,
-            'tarif_per_m3' => 2000,
-        ]);
-        $tagihan = Tagihan::create([
-            'unit_id' => $unit->id,
-            'bacaan_meter_id' => null,
-            'tarif_id' => $tarif->id,
-            'priode' => '2026-11',
-            'volume_pemakaian' => 12,
-            'total_tagihan' => 37000,
-            'status_bayar' => 'lunas',
-            'tgl_terbit' => '2026-11-01',
-            'tgl_jatuh_tempo' => '2026-11-20',
-        ]);
-
-        $issued = app(RsaSignatureService::class)->issueTagihanSignature($tagihan);
-
-        // Tanpa hash & sig -> harus ditolak sebagai NOTA TIDAK VALID dan tidak membocorkan data warga
-        $this->get('/verifikasi-nota?id='.$tagihan->id)
-            ->assertOk()
-            ->assertSee('NOTA TIDAK VALID')
-            ->assertDontSee('Rahmat H.')
-            ->assertDontSee('A-09');
-
-        // Ada hash tapi tanpa sig -> tetap ditolak
-        $this->get('/verifikasi-nota?id='.$tagihan->id.'&type=tagihan&hash='.$issued['hash_sha256'])
-            ->assertOk()
-            ->assertSee('NOTA TIDAK VALID')
-            ->assertDontSee('Rahmat H.');
-
-        // QR lengkap asli (id + type + hash + sig) -> tetap terverifikasi SAH
-        $validPath = parse_url($issued['qr_payload'], PHP_URL_PATH).'?'.parse_url($issued['qr_payload'], PHP_URL_QUERY);
-        $this->get($validPath)
-            ->assertOk()
-            ->assertSee('NOTA ASLI &amp; SAH', false)
-            ->assertSee('Rahmat H.');
     }
 
     public function test_storage_fallback_blocks_path_traversal_and_disallowed_extensions(): void
@@ -111,7 +57,7 @@ class SecurityHardeningTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_login_rejects_partial_like_name_match_while_preserving_password123_tc_fallback(): void
+    public function test_login_rejects_partial_like_name_match_and_rejects_password_shortcut(): void
     {
         $admin = User::create([
             'name' => 'Admin Pengelola Air',
@@ -128,10 +74,17 @@ class SecurityHardeningTest extends TestCase
         ])->assertSessionHasErrors('email');
         $this->assertGuest();
 
-        // Username eksak "admin" + fallback password ("password" -> "password123") tetap berjalan untuk TC
+        // "password" tidak lagi diterima sebagai pengganti "password123"
         $this->post('/login', [
             'email' => 'admin',
             'password' => 'password',
+        ])->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        // Username eksak "admin" dengan password asli tetap berjalan
+        $this->post('/login', [
+            'email' => 'admin',
+            'password' => 'password123',
         ])->assertRedirect(route('admin.dashboard'));
         $this->assertAuthenticatedAs($admin);
     }

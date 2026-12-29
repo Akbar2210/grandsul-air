@@ -172,7 +172,6 @@ class BugReportFixesTest extends TestCase
         $previewResponse->assertSee('BELUM DIBAYAR');
         $previewResponse->assertSee('Pratinjau Tagihan (Cetak aktif setelah lunas)');
         $previewResponse->assertSee('print-blocked-sheet');
-        $previewResponse->assertSee('/verifikasi-nota');
         $previewResponse->assertDontSee('Cetak Langsung');
         $previewResponse->assertDontSee('Unduh PDF');
 
@@ -183,7 +182,7 @@ class BugReportFixesTest extends TestCase
 
     public function test_store_pembayaran_supports_optional_transfer_proof_upload(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $tarif = TarifAir::create(['blok_konsumsi' => '0 - 10 m³', 'batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 2000]);
         $blok = BlokHunian::create(['nama_blok' => 'Blok C', 'keterangan' => 'Blok C']);
@@ -253,7 +252,7 @@ class BugReportFixesTest extends TestCase
         $resWithFile->assertRedirect(route('admin.pembayaran'));
         $pembayaranWithFile = Pembayaran::where('tagihan_id', $tagihanWithProof->id)->firstOrFail();
         $this->assertNotNull($pembayaranWithFile->bukti_transfer);
-        Storage::disk('public')->assertExists($pembayaranWithFile->bukti_transfer);
+        Storage::disk('local')->assertExists($pembayaranWithFile->bukti_transfer);
         $this->assertSame('lunas', $tagihanWithProof->fresh()->status_bayar);
     }
 
@@ -266,16 +265,5 @@ class BugReportFixesTest extends TestCase
         $log = AuditLog::where('user_id', $this->petugas->id)->latest('id')->first();
         $this->assertNotNull($log);
         $this->assertStringContainsString('Percobaan akses ilegal (HTTP 403 Forbidden) ke /admin/master', $log->aktivitas);
-    }
-
-    public function test_verifikasi_nota_without_params_shows_invalid_message_and_retry_scanner_button(): void
-    {
-        $response = $this->get(route('verifikasi-nota'));
-
-        $response->assertOk();
-        $response->assertSee('NOTA TIDAK VALID / PALSU');
-        $response->assertSee('Parameter URL QR tidak valid');
-        $response->assertSee('Coba Periksa Lagi');
-        $response->assertSee('qr-scanner-panel');
     }
 }

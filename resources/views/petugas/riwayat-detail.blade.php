@@ -93,6 +93,9 @@
                             @if(($photoState ?? 'missing') === 'archived')
                                 <p class="text-xs font-semibold text-[#334155]">Foto arsip telah dibersihkan untuk efisiensi penyimpanan</p>
                                 <p class="text-[11px] text-[#64748B] leading-snug">Periode melewati {{ $retentionMonths ?? 6 }} bulan &amp; tagihan sudah lunas. Angka pembacaan meter tetap tersimpan.</p>
+                            @elseif(($photoState ?? 'missing') === 'none')
+                                <p class="text-xs font-semibold text-[#334155]">Disimpan tanpa foto</p>
+                                <p class="text-[11px] text-[#64748B] leading-snug">{{ $bacaan->catatan_anomali }}</p>
                             @elseif(($photoState ?? 'missing') === 'historical')
                                 <p class="text-xs font-semibold text-[#334155]">Data historis awal</p>
                                 <p class="text-[11px] text-[#64748B] leading-snug">Dicatat sebelum pemindaian kamera aktif digunakan.</p>

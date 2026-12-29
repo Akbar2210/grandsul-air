@@ -133,6 +133,13 @@
                         <td class="py-1 border-b border-[#111827] text-right">Rp.</td>
                         <td class="py-1 border-b border-[#111827] text-right font-mono tabular-nums">{{ number_format($surat['total_denda'], 0, '.', '.') }},-</td>
                     </tr>
+                    @if(($surat['total_terbayar'] ?? 0) > 0)
+                    <tr>
+                        <td class="py-1">3. &nbsp; Sudah Dibayar (dikurangkan)</td>
+                        <td class="py-1 text-right">Rp.</td>
+                        <td class="py-1 text-right font-mono tabular-nums">-{{ number_format($surat['total_terbayar'], 0, '.', '.') }},-</td>
+                    </tr>
+                    @endif
                     <tr class="font-bold">
                         <td class="pt-2 text-right pr-4">Total</td>
                         <td class="pt-2 text-right">Rp.</td>

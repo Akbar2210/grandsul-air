@@ -4,14 +4,12 @@ namespace Database\Seeders;
 
 use App\Models\BacaanMeter;
 use App\Models\BlokHunian;
-use App\Models\DigitalSignature;
 use App\Models\Notifikasi;
 use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\TarifAir;
 use App\Models\UnitHunian;
 use App\Models\User;
-use App\Services\CyberSecurity\RsaSignatureService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -83,15 +81,15 @@ class KatalonTestCaseSeeder extends Seeder
 
         $tarif1 = TarifAir::query()->firstOrCreate(
             ['blok_konsumsi' => '0 - 10 m³'],
-            ['batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 2000]
+            ['batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 5000]
         );
         TarifAir::query()->firstOrCreate(
             ['blok_konsumsi' => '11 - 20 m³'],
-            ['batas_bawah' => 11, 'batas_atas' => 20, 'tarif_per_m3' => 3000]
+            ['batas_bawah' => 11, 'batas_atas' => 20, 'tarif_per_m3' => 6000]
         );
         TarifAir::query()->firstOrCreate(
             ['blok_konsumsi' => '> 20 m³'],
-            ['batas_bawah' => 21, 'batas_atas' => null, 'tarif_per_m3' => 5000]
+            ['batas_bawah' => 21, 'batas_atas' => null, 'tarif_per_m3' => 7000]
         );
 
         // 3. Jalankan seeder modul spesifik dalam urutan aman (tidak saling menimpa)
@@ -129,7 +127,7 @@ class KatalonTestCaseSeeder extends Seeder
                     'denda' => 10000.00,
                     'biaya_admin' => 11000.00,
                     'jumlah_tunggakan' => 0,
-                    'total_tagihan' => 46000.00,
+                    'total_tagihan' => 91000.00,
                     'status_bayar' => 'belum_lunas',
                     'tgl_terbit' => '2026-07-01',
                     'tgl_jatuh_tempo' => '2026-07-20',
@@ -146,7 +144,7 @@ class KatalonTestCaseSeeder extends Seeder
         // 7. Pastikan petugas2@grandsul.web.id memiliki tepat 0 notifikasi (TC_051 Empty State)
         Notifikasi::query()->where('user_id', $petugas2->id)->delete();
 
-        // 8. Pastikan Unit A-05 pada 2026-10 memiliki nominal persis Rp43.000 (14 m³) untuk TC_026 & tetap 2 bulan tunggakan (TC_041/043)
+        // 8. Pastikan Unit A-05 pada 2026-10 memiliki nominal persis Rp85.000 (14 m³) untuk TC_026 & tetap 2 bulan tunggakan (TC_041/043)
         $unitA05 = UnitHunian::query()->where('nomor_rumah', 'A-05')->first();
         if ($unitA05) {
             Tagihan::query()->updateOrCreate(
@@ -157,7 +155,7 @@ class KatalonTestCaseSeeder extends Seeder
                     'denda' => 0,
                     'biaya_admin' => 11000.00,
                     'jumlah_tunggakan' => 0,
-                    'total_tagihan' => 43000.00,
+                    'total_tagihan' => 85000.00,
                     'status_bayar' => 'belum_lunas',
                     'tgl_terbit' => '2026-10-01',
                     'tgl_jatuh_tempo' => '2026-10-20',
@@ -170,8 +168,8 @@ class KatalonTestCaseSeeder extends Seeder
             $this->command->info('  - Login Admin   : admin@grandsul.web.id / password123');
             $this->command->info('  - Login Petugas : petugas1@grandsul.web.id / password123 (Hendra)');
             $this->command->info('  - Empty Notif   : petugas2@grandsul.web.id / password123 (0 notifikasi)');
-            $this->command->info("  - Nota Sah QR   : Unit E-73 (Tagihan ID #{$notaSummary['e73_id']}) -> {$notaSummary['e73_qr_url']}");
-            $this->command->info("  - Nota Tamper   : Unit E-99 (Tagihan ID #{$notaSummary['e99_id']}) -> {$notaSummary['e99_qr_url']}");
+            $this->command->info("  - Nota Lunas    : Unit E-73 (Tagihan ID #{$notaSummary['e73_id']})");
+            $this->command->info("  - Nota Uji      : Unit E-99 (Tagihan ID #{$notaSummary['e99_id']})");
             $this->command->info('  - Pembayaran    : B-76 (Tunai), C-77 (Transfer), D-78 (Sebagian), A-75 (Belum Lunas), F-74 (Sebagian)');
         }
     }
@@ -377,7 +375,7 @@ class KatalonTestCaseSeeder extends Seeder
 
     /**
      * @param  array<string, BlokHunian>  $bloks
-     * @return array{e73_id: int, e73_qr_url: string, e99_id: int, e99_qr_url: string}
+     * @return array{e73_id: int, e99_id: int}
      */
     private function seedNotaDanPembayaranUnits(
         array $bloks,
@@ -385,10 +383,6 @@ class KatalonTestCaseSeeder extends Seeder
         TarifAir $tarif1,
         Carbon $now
     ): array {
-        /** @var RsaSignatureService $rsaService */
-        $rsaService = app(RsaSignatureService::class);
-        $baseUrl = rtrim((string) config('app.url', 'http://localhost:8000'), '/');
-
         $specs = [
             ['blok' => 'E', 'no' => 'E-73', 'nama' => 'Warga E 73', 'status' => 'lunas', 'paid' => 35000.00, 'metode' => 'Tunai'],
             ['blok' => 'A', 'no' => 'A-75', 'nama' => 'Warga A 75', 'status' => 'belum_lunas', 'paid' => 0.0, 'metode' => null],
@@ -397,9 +391,6 @@ class KatalonTestCaseSeeder extends Seeder
             ['blok' => 'C', 'no' => 'C-77', 'nama' => 'Warga C 77', 'status' => 'belum_lunas', 'paid' => 0.0, 'metode' => null],
             ['blok' => 'D', 'no' => 'D-78', 'nama' => 'Warga D 78', 'status' => 'belum_lunas', 'paid' => 0.0, 'metode' => null],
         ];
-
-        $e73Id = 0;
-        $e73QrUrl = '';
 
         foreach ($specs as $idx => $spec) {
             $unit = UnitHunian::query()->updateOrCreate(
@@ -458,11 +449,7 @@ class KatalonTestCaseSeeder extends Seeder
             }
 
             if ($spec['no'] === 'E-73') {
-                // Terbitkan ulang signature RSA bersih agar sesuai nominal Rp35.000
-                DigitalSignature::query()->where('tagihan_id', $tagihan->id)->delete();
-                $sig = $rsaService->issueTagihanSignature($tagihan->fresh(), $baseUrl);
                 $e73Id = (int) $tagihan->id;
-                $e73QrUrl = $sig['qr_payload'];
             }
         }
 
@@ -504,19 +491,9 @@ class KatalonTestCaseSeeder extends Seeder
             ]
         );
 
-        DigitalSignature::query()->where('tagihan_id', $tagihanE99->id)->delete();
-        $sigE99 = $rsaService->issueTagihanSignature($tagihanE99->fresh(), $baseUrl);
-
-        // Simulasikan manipulasi nominal di DB (81000 -> 20000) tanpa re-sign agar QR verifikasi terdeteksi MERAH
-        DB::table('tagihans')
-            ->where('id', $tagihanE99->id)
-            ->update(['total_tagihan' => 20000.00]);
-
         return [
             'e73_id' => $e73Id,
-            'e73_qr_url' => $e73QrUrl,
             'e99_id' => (int) $tagihanE99->id,
-            'e99_qr_url' => $sigE99['qr_payload'],
         ];
     }
 }

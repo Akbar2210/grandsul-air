@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Models\BacaanMeter;
-use App\Models\DigitalSignature;
 use App\Models\Tagihan;
 use App\Models\UnitHunian;
 use App\Services\BatchProcessing\BatchTagihanService;
@@ -13,21 +12,29 @@ use Illuminate\Support\Facades\DB;
 class SyncBatchProcessingState extends Command
 {
     protected $signature = 'app:sync-batch-state {--process : Eksekusi batch langsung jika diinginkan}';
+
     protected $description = 'Sinkronisasi antrean batch tagihan agar data meteran valid berada di antrean batch (menunggu proses massal)';
 
     public function handle(BatchTagihanService $batchTagihanService)
     {
+        if (app()->isProduction()) {
+            $this->error('Perintah ini mengubah/menghapus data dan dilarang dijalankan di server produksi.');
+
+            return self::FAILURE;
+        }
+
         if ($this->option('process')) {
             $this->info('Mengeksekusi batch tagihan massal...');
             $result = $batchTagihanService->executeBatchBilling();
-            $this->info("Batch berhasil: {$result['new_bills_count']} tagihan baru diterbitkan, {$result['nota_issued_count']} nota ber-RSA disahkan.");
+            $this->info("Batch berhasil: {$result['new_bills_count']} tagihan baru diterbitkan, {$result['nota_issued_count']} nota tersedia.");
+
             return 0;
         }
 
         $this->info('Mengatur antrean batch: Menghapus tagihan prematur agar pembacaan meter valid masuk ke antrean batch.');
 
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-        DigitalSignature::truncate();
+        DB::table('digital_signatures')->truncate();
         Tagihan::truncate();
         DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
@@ -44,4 +51,3 @@ class SyncBatchProcessingState extends Command
         return 0;
     }
 }
-

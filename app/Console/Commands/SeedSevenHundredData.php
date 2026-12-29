@@ -23,6 +23,12 @@ class SeedSevenHundredData extends Command
 
     public function handle()
     {
+        if (app()->isProduction()) {
+            $this->error('Perintah ini mengubah/menghapus data dan dilarang dijalankan di server produksi.');
+
+            return self::FAILURE;
+        }
+
         $this->info('Starting 700 units & tagihans synchronization...');
 
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
@@ -64,9 +70,9 @@ class SeedSevenHundredData extends Command
         }
 
         // 3. Tarifs
-        $tarif1 = TarifAir::firstOrCreate(['blok_konsumsi' => '0 - 10 m³'], ['batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 2000]);
-        $tarif2 = TarifAir::firstOrCreate(['blok_konsumsi' => '11 - 20 m³'], ['batas_bawah' => 11, 'batas_atas' => 20, 'tarif_per_m3' => 3000]);
-        $tarif3 = TarifAir::firstOrCreate(['blok_konsumsi' => '> 20 m³'], ['batas_bawah' => 21, 'batas_atas' => null, 'tarif_per_m3' => 5000]);
+        $tarif1 = TarifAir::firstOrCreate(['blok_konsumsi' => '0 - 10 m³'], ['batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 5000]);
+        $tarif2 = TarifAir::firstOrCreate(['blok_konsumsi' => '11 - 20 m³'], ['batas_bawah' => 11, 'batas_atas' => 20, 'tarif_per_m3' => 6000]);
+        $tarif3 = TarifAir::firstOrCreate(['blok_konsumsi' => '> 20 m³'], ['batas_bawah' => 21, 'batas_atas' => null, 'tarif_per_m3' => 7000]);
 
         $now = Carbon::now();
         $periodeStr = $now->format('Y-m');
@@ -154,11 +160,11 @@ class SeedSevenHundredData extends Command
         for ($i = 0; $i < $totalUnitsCount; $i++) {
             $v = $volumes[$i];
             if ($v <= 10) {
-                $cost = $v * 2000;
+                $cost = $v * 5000;
             } elseif ($v <= 20) {
-                $cost = 20000 + (($v - 10) * 3000);
+                $cost = 50000 + (($v - 10) * 6000);
             } else {
-                $cost = 20000 + 30000 + (($v - 20) * 5000);
+                $cost = 50000 + 60000 + (($v - 20) * 7000);
             }
             $cost += 15000; // standard meter maintenance fee
             $tagihanAmounts[$i] = (float) $cost;

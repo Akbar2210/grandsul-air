@@ -89,6 +89,9 @@
                         </td>
                         <td class="py-3.5 px-4 text-right font-mono font-extrabold text-[#0F172A] tabular-nums whitespace-nowrap">
                             Rp {{ number_format($s['grand_total'], 0, ',', '.') }}
+                            @if(($s['total_terbayar'] ?? 0) > 0)
+                                <span class="block text-[10px] font-normal text-[#64748B]">sudah dibayar Rp {{ number_format($s['total_terbayar'], 0, ',', '.') }}</span>
+                            @endif
                         </td>
                         <td class="py-3.5 px-5 text-right whitespace-nowrap">
                             <div class="inline-flex items-center gap-1.5">

@@ -4,13 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\BlokHunian;
-use App\Models\DigitalSignature;
 use App\Models\Pembayaran;
 use App\Models\Tagihan;
 use App\Models\TarifAir;
 use App\Models\UnitHunian;
 use App\Models\User;
-use App\Services\CyberSecurity\QrVerificationService;
 use Carbon\Carbon;
 use Database\Seeders\TunggakanDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -66,7 +64,7 @@ class TunggakanManualDanDendaTest extends TestCase
         $this->assertEquals(10000.0, (float) $manualOct->denda);
         $this->assertSame('belum_lunas', $manualOct->status_bayar);
 
-        // 2. Tambah tunggakan manual bulan 11 tanpa nominal -> hitung otomatis dari volume 14 m³ (Rp 43.000), denda Rp 0
+        // 2. Tambah tunggakan manual bulan 11 tanpa nominal -> hitung otomatis dari volume 14 m³ (Rp 85.000), denda Rp 0
         $novResponse = $this->actingAs($admin)->post(route('admin.tagihan.manual.store'), [
             'unit_id' => $unit->id,
             'bulan' => 11,
@@ -82,7 +80,7 @@ class TunggakanManualDanDendaTest extends TestCase
             ->first();
 
         $this->assertNotNull($manualNov);
-        $this->assertEquals(43000.0, (float) $manualNov->total_tagihan);
+        $this->assertEquals(85000.0, (float) $manualNov->total_tagihan);
         $this->assertEquals(0.0, (float) $manualNov->denda);
 
         // 3. Duplikasi periode yang sama untuk unit yang sama harus ditolak
@@ -152,28 +150,22 @@ class TunggakanManualDanDendaTest extends TestCase
             ->assertSee('3 Bulan')
             ->assertSee('Denda Rp 10.000');
 
-        // Bayar bulan 10 hanya pokoknya (Rp 40.000) -> status harus 'sebagian' karena belum termasuk denda Rp 10.000
-        $partialResponse = $this->actingAs($admin)->post(route('admin.pembayaran.store'), [
+        // Tidak ada cicilan: bayar pokok saja (tanpa denda) ditolak
+        $this->actingAs($admin)->post(route('admin.pembayaran.store'), [
             'tagihan_ids' => [$billOct->id],
             'jumlah_bayar' => 40000,
             'metode_bayar' => 'Tunai',
             'tgl_bayar' => '2026-12-03',
-        ]);
+        ])->assertSessionHasErrors('jumlah_bayar');
+        $this->assertSame('belum_lunas', $billOct->fresh()->status_bayar);
 
-        $partialResponse->assertSessionHas('pembayaran_success');
-        $billOct->refresh();
-        $this->assertSame('sebagian', $billOct->status_bayar);
-        $this->assertEquals(10000.0, (float) $billOct->denda);
-
-        // Lunasi sisa denda Rp 10.000 untuk bulan 10 -> hanya bulan 10 yang lunas, bulan 11 & 12 tetap belum_lunas
-        $settleResponse = $this->actingAs($admin)->post(route('admin.pembayaran.store'), [
+        // Lunas penuh untuk bulan 10 saja -> bulan 11 & 12 tetap belum_lunas
+        $this->actingAs($admin)->post(route('admin.pembayaran.store'), [
             'tagihan_ids' => [$billOct->id],
-            'jumlah_bayar' => 10000,
+            'jumlah_bayar' => 50000,
             'metode_bayar' => 'Tunai',
             'tgl_bayar' => '2026-12-03',
-        ]);
-
-        $settleResponse->assertSessionHas('pembayaran_success');
+        ])->assertSessionHas('pembayaran_success');
 
         $this->assertSame('lunas', $billOct->fresh()->status_bayar);
         $this->assertSame('belum_lunas', $billNov->fresh()->status_bayar);
@@ -266,74 +258,6 @@ class TunggakanManualDanDendaTest extends TestCase
 
         $this->assertEquals(10000.0, (float) $billOctD14->denda);
         $this->assertEquals(0.0, (float) $billNovD14->denda);
-
-        // Verifikasi Skenario D (Unit E-99: nominal diubah di DB 81.000 -> 20.000 setelah ditandatangani)
-        $unitE99 = UnitHunian::where('nomor_rumah', 'E-99')->firstOrFail();
-        $tamperedBill = Tagihan::where('unit_id', $unitE99->id)->where('priode', '2026-11')->firstOrFail();
-        $storedSig = DigitalSignature::where('tagihan_id', $tamperedBill->id)->firstOrFail();
-
-        $this->assertEquals(20000.0, (float) $tamperedBill->total_tagihan);
-
-        $qrResult = app(QrVerificationService::class)->verifyScannedReceipt(
-            id: $tamperedBill->id,
-            scannedHash: $storedSig->hash_sha256,
-            scannedSignaturePrefix: substr($storedSig->digital_signature, 0, 32),
-            type: 'tagihan',
-            requireSignaturePrefix: true,
-        );
-
-        $this->assertFalse($qrResult['is_authentic']);
-        $this->assertTrue($qrResult['checks']['terdaftar_di_sistem']);
-        $this->assertFalse($qrResult['checks']['tanda_tangan_cocok']);
-        $this->assertFalse($qrResult['checks']['integritas_hash_cocok']);
-
-        $scanResponse = $this->get(route('verifikasi-nota', [
-            'id' => $tamperedBill->id,
-            'type' => 'tagihan',
-            'hash' => $storedSig->hash_sha256,
-            'sig' => substr($storedSig->digital_signature, 0, 32),
-        ]));
-        $scanResponse->assertOk();
-        $scanResponse->assertSee('NOTA TIDAK VALID / PALSU / DIMANIPULASI');
-        $scanResponse->assertDontSee('images/ttd-pengelola.png');
-
-        // Verifikasi Skenario D (Unit E-99: nominal diubah di DB 81.000 -> 20.000 setelah ditandatangani)
-        $unitE99 = UnitHunian::where('nomor_rumah', 'E-99')->firstOrFail();
-        $tamperedBill = Tagihan::where('unit_id', $unitE99->id)->where('priode', '2026-11')->firstOrFail();
-        $storedSig = DigitalSignature::where('tagihan_id', $tamperedBill->id)->firstOrFail();
-
-        $this->assertEquals(20000.0, (float) $tamperedBill->total_tagihan);
-
-        $qrResult = app(QrVerificationService::class)->verifyScannedReceipt(
-            id: $tamperedBill->id,
-            scannedHash: $storedSig->hash_sha256,
-            scannedSignaturePrefix: substr($storedSig->digital_signature, 0, 32),
-            type: 'tagihan',
-            requireSignaturePrefix: true,
-        );
-
-        $this->assertFalse($qrResult['is_authentic']);
-        $this->assertTrue($qrResult['checks']['terdaftar_di_sistem']);
-        $this->assertFalse($qrResult['checks']['tanda_tangan_cocok']);
-        $this->assertFalse($qrResult['checks']['integritas_hash_cocok']);
-
-        $scanResponse = $this->get(route('verifikasi-nota', [
-            'id' => $tamperedBill->id,
-            'type' => 'tagihan',
-            'hash' => $storedSig->hash_sha256,
-            'sig' => substr($storedSig->digital_signature, 0, 32),
-        ]));
-        $scanResponse->assertOk();
-        $scanResponse->assertSee('NOTA TIDAK VALID / PALSU / DIMANIPULASI');
-        $scanResponse->assertDontSee('images/ttd-pengelola.png');
-
-        // Membuka Cetak Nota ulang TIDAK boleh menandatangani ulang nominal hasil manipulasi (20.000)
-        $admin = $this->createUserWithRole('admin');
-        $pembayaranE99 = Pembayaran::where('tagihan_id', $tamperedBill->id)->firstOrFail();
-        $notaResponse = $this->actingAs($admin)->get(route('admin.nota.cetak', $pembayaranE99->id));
-        $notaResponse->assertOk();
-
-        $this->assertSame($storedSig->hash_sha256, $storedSig->fresh()->hash_sha256);
     }
 
     private function createUserWithRole(string $role): User
@@ -349,7 +273,7 @@ class TunggakanManualDanDendaTest extends TestCase
         $blok = BlokHunian::query()->firstOrCreate(['nama_blok' => 'Blok A']);
         TarifAir::query()->firstOrCreate(
             ['blok_konsumsi' => '0 - 10 m³'],
-            ['batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 2000]
+            ['batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 5000]
         );
 
         return UnitHunian::query()->create([

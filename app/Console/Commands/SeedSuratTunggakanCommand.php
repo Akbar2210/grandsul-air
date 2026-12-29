@@ -19,6 +19,12 @@ class SeedSuratTunggakanCommand extends Command
      */
     public function handle(): int
     {
+        if (app()->isProduction()) {
+            $this->error('Perintah ini mengubah/menghapus data dan dilarang dijalankan di server produksi.');
+
+            return self::FAILURE;
+        }
+
         $this->info('Memulai seeding data surat tunggakan (≥ 4 bulan)...');
 
         // Daftar 5 unit target dari berbagai blok (A, B, C, D, E)

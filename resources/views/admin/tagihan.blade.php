@@ -106,9 +106,9 @@
             let hargaAir = 0;
             let hasOpen = false;
             const list = this.tiers.length ? this.tiers : [
-                { batas_bawah: 0, batas_atas: 10, tarif_per_m3: 2000 },
-                { batas_bawah: 11, batas_atas: 20, tarif_per_m3: 3000 },
-                { batas_bawah: 21, batas_atas: null, tarif_per_m3: 5000 }
+                { batas_bawah: 0, batas_atas: 10, tarif_per_m3: 5000 },
+                { batas_bawah: 11, batas_atas: 20, tarif_per_m3: 6000 },
+                { batas_bawah: 21, batas_atas: null, tarif_per_m3: 7000 }
             ];
             for (const t of list) {
                 let tv = 0;
@@ -124,7 +124,7 @@
                 hargaAir += tv * Number(t.tarif_per_m3);
             }
             if (!hasOpen && v > covered) {
-                hargaAir += (v - covered) * 5000;
+                hargaAir += (v - covered) * 7000;
             }
             return hargaAir + 11000;
         },
@@ -308,6 +308,9 @@
                             @if($t->bacaanMeter)
                             <div class="text-[10px] font-normal text-[#64748B]">
                                 {{ (int) $t->bacaanMeter->angka_meter_bulanlalu }} → {{ (int) $t->bacaanMeter->angka_meter }}
+                                @if($t->bacaanMeter->foto_meter === \App\Services\BisnisDigital\MeterPhotoStorageService::NO_PHOTO)
+                                    <span class="block text-[10px] font-sans text-[#B45309]">{{ $t->bacaanMeter->catatan_anomali }}</span>
+                                @endif
                             </div>
                             @endif
                         </td>
@@ -576,7 +579,7 @@
                         <label class="font-bold text-[#0F172A] block mb-1">Stand Bulan Lalu (m³)</label>
                         <input type="number" name="angka_meter_bulanlalu" x-model="manualStandLalu" @input="syncManualVolumeFromStand()" min="0" placeholder="Misal: 1204"
                                class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs font-mono font-semibold text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB] bg-white">
-                        <p class="text-[10px] text-[#64748B] mt-1">Ditampilkan di kolom &amp; nota cetak.</p>
+                        <p class="text-[10px] text-[#64748B] mt-1">Hanya dipakai bila stand bulan ini juga diisi.</p>
                     </div>
                     <div>
                         <label class="font-bold text-[#0F172A] block mb-1">Stand Bulan Ini (m³)</label>

@@ -3,7 +3,6 @@
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Petugas\DashboardController as PetugasDashboardController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\VerifikasiNotaController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
@@ -35,10 +34,6 @@ Route::get('/dashboard', function () {
 
     return view('dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
-
-Route::get('/verifikasi-nota', VerifikasiNotaController::class)
-    ->middleware('throttle:30,1')
-    ->name('verifikasi-nota');
 
 // Admin Routes (Protected with RBAC role:admin)
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
@@ -128,42 +123,15 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-// Fallback streaming foto & berkas storage publik dengan proteksi ketat Path Traversal
-Route::get('/storage/{path}', function (string $path) {
-    $normalized = ltrim($path, '/');
+// Foto meteran disimpan di disk privat: hanya admin dan petugas yang sudah login
+Route::get('/foto-meter/{path}', function (string $path) {
+    abort_unless(
+        preg_match('#^(bacaan_meters|meter-photos)/[A-Za-z0-9_-]+\.(jpe?g|png|webp)$#i', $path) === 1
+            && Storage::disk('local')->exists($path),
+        404
+    );
 
-    if (
-        $normalized === ''
-        || str_contains($normalized, '..')
-        || str_contains($normalized, '\\')
-        || str_contains($normalized, "\0")
-    ) {
-        abort(404);
-    }
-
-    $allowedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'pdf'];
-    $extension = strtolower(pathinfo($normalized, PATHINFO_EXTENSION));
-    if (! in_array($extension, $allowedExtensions, true)) {
-        abort(404);
-    }
-
-    if (Storage::disk('public')->exists($normalized)) {
-        return Storage::disk('public')->response($normalized);
-    }
-
-    $baseDir = realpath(public_path('storage'));
-    $candidatePath = realpath(public_path('storage'.DIRECTORY_SEPARATOR.$normalized));
-
-    if (
-        $baseDir !== false
-        && $candidatePath !== false
-        && is_file($candidatePath)
-        && str_starts_with($candidatePath, $baseDir.DIRECTORY_SEPARATOR)
-    ) {
-        return response()->file($candidatePath);
-    }
-
-    abort(404);
-})->where('path', '.*');
+    return Storage::disk('local')->response($path);
+})->where('path', '.*')->middleware(['auth', 'role:petugas|admin'])->name('foto-meter');
 
 require __DIR__.'/auth.php';

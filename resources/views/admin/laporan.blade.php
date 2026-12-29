@@ -463,10 +463,6 @@
                             <span class="text-[#64748B]">Metode Perhitungan:</span>
                             <span class="font-bold text-[#0F172A]">Tarif Progresif 3 Tier</span>
                         </div>
-                        <div class="flex justify-between">
-                            <span class="text-[#64748B]">Audit Keamanan Dokumen:</span>
-                            <span class="font-bold text-[#2563EB]">Kriptografis RSA-2048</span>
-                        </div>
                     </div>
                 </div>
 

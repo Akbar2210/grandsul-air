@@ -166,13 +166,18 @@
         $meterKini = (float) ($tagihan->bacaanMeter?->angka_meter ?? ($meterLalu + $volume));
 
         $rincianBlok = $rincianTarif['rincian_blok'] ?? [
-            ['blok' => '0 - 10 m³', 'volume' => min(10, $volume), 'tarif_per_m3' => 2000, 'subtotal' => min(10, $volume) * 2000],
-            ['blok' => '11 - 20 m³', 'volume' => max(0, min(10, $volume - 10)), 'tarif_per_m3' => 3000, 'subtotal' => max(0, min(10, $volume - 10)) * 3000],
-            ['blok' => '> 20 m³', 'volume' => max(0, $volume - 20), 'tarif_per_m3' => 5000, 'subtotal' => max(0, $volume - 20) * 5000],
+            ['blok' => '0 - 10 m³', 'volume' => min(10, $volume), 'tarif_per_m3' => 5000, 'subtotal' => min(10, $volume) * 5000],
+            ['blok' => '11 - 20 m³', 'volume' => max(0, min(10, $volume - 10)), 'tarif_per_m3' => 6000, 'subtotal' => max(0, min(10, $volume - 10)) * 6000],
+            ['blok' => '> 20 m³', 'volume' => max(0, $volume - 20), 'tarif_per_m3' => 7000, 'subtotal' => max(0, $volume - 20) * 7000],
         ];
-        $hargaAir = (float) ($rincianTarif['harga_air'] ?? collect($rincianBlok)->sum('subtotal'));
+        $hargaHitung = (float) ($rincianTarif['harga_air'] ?? collect($rincianBlok)->sum('subtotal'));
         $biayaAdm = (float) ($tagihan->biaya_admin ?? $rincianTarif['biaya_admin'] ?? 11000);
-        $totalTagihanDb = (float) ($tagihan->total_tagihan ?? ($hargaAir + $biayaAdm));
+        $totalTagihanDb = (float) ($tagihan->total_tagihan ?? ($hargaHitung + $biayaAdm));
+        // Harga air diambil dari tagihan tersimpan (bisa nominal manual atau tarif lama).
+        $hargaAir = max(0, $totalTagihanDb - $biayaAdm);
+        if (abs($hargaAir - $hargaHitung) >= 1) {
+            $rincianBlok = [['blok' => 'Sesuai tagihan', 'volume' => $volume, 'tarif_per_m3' => null, 'subtotal' => $hargaAir]];
+        }
         $denda = isset($pembayaran) && $pembayaran
             ? max((float) ($tagihan->denda ?? 0), max(0, (float) $pembayaran->jumlah_bayar - $totalTagihanDb))
             : $tagihan->getDendaEfektif();
@@ -264,7 +269,7 @@
                             @foreach ($rincianBlok as $tier)
                                 <tr>
                                     <td class="w-[24%]">{{ $tier['blok'] }}</td>
-                                    <td class="w-[28%] text-right">Rp {{ number_format((float) $tier['tarif_per_m3'], 0, ',', '.') }}</td>
+                                    <td class="w-[28%] text-right">{{ $tier['tarif_per_m3'] === null ? '-' : 'Rp '.number_format((float) $tier['tarif_per_m3'], 0, ',', '.') }}</td>
                                     <td class="text-center">{{ number_format((float) $tier['volume'], 0) }}</td>
                                     <td class="text-right">Rp {{ number_format((float) $tier['subtotal'], 0, ',', '.') }}</td>
                                 </tr>
@@ -307,10 +312,10 @@
                 </div>
             </div>
 
-            {{-- 4. BAGIAN BAWAH (PERSIS FORMAT ASLI: STAND METER + TTD QR DI KIRI, TOTAL BAYAR DI KANAN — TANPA KOTAK STATUS) --}}
+            {{-- 4. BAGIAN BAWAH (PERSIS FORMAT ASLI: STAND METER + TTD DI KIRI, TOTAL BAYAR DI KANAN — TANPA KOTAK STATUS) --}}
             <div class="flex flex-row justify-between gap-6 items-start pt-1 w-full">
 
-                {{-- Kolom Kiri: Stand Meter & Ttd. Digital Ber-QR RSA-2048 --}}
+                {{-- Kolom Kiri: Stand Meter & Tanda Tangan --}}
                 <div class="w-[44%] space-y-2">
                     <table class="nota-table text-center">
                         <thead>
@@ -322,8 +327,8 @@
                         </thead>
                         <tbody>
                             <tr class="font-bold">
-                                <td>{{ number_format($meterKini, 0) }}</td>
-                                <td>{{ number_format($meterLalu, 0) }}</td>
+                                <td>{{ $tagihan->bacaanMeter ? number_format($meterKini, 0) : '-' }}</td>
+                                <td>{{ $tagihan->bacaanMeter ? number_format($meterLalu, 0) : '-' }}</td>
                                 <td>{{ number_format($volume, 0) }}</td>
                             </tr>
                         </tbody>

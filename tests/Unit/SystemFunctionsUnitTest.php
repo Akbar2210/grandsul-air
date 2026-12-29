@@ -4,11 +4,9 @@ namespace Tests\Unit;
 
 use App\Models\Tagihan;
 use App\Models\TarifAir;
-use App\Models\UnitHunian;
 use App\Services\BatchProcessing\BatchTagihanService;
 use App\Services\BisnisDigital\MeterPhotoStorageService;
 use App\Services\BisnisDigital\OcrMeterService;
-use App\Services\CyberSecurity\RsaSignatureService;
 use Carbon\Carbon;
 use Database\Seeders\GrandSulawesiRealDataSeeder;
 use Illuminate\Database\Eloquent\Builder;
@@ -95,7 +93,7 @@ class SystemFunctionsUnitTest extends TestCase
      */
     public function test_hitung_tagihan_progresif_breaks_volume_into_three_tariff_tiers(): void
     {
-        $batchService = new BatchTagihanService(new RsaSignatureService);
+        $batchService = new BatchTagihanService;
         $tiers = new Collection([
             (new TarifAir)->forceFill(['id' => 1, 'blok_konsumsi' => '0 - 10 m³', 'batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 2000]),
             (new TarifAir)->forceFill(['id' => 2, 'blok_konsumsi' => '11 - 20 m³', 'batas_bawah' => 11, 'batas_atas' => 20, 'tarif_per_m3' => 3000]),
@@ -164,68 +162,6 @@ class SystemFunctionsUnitTest extends TestCase
         $config = $ocrService->getGeofenceConfig();
 
         $this->assertIsArray($config);
-    }
-
-    /**
-     * 11. RsaSignatureService::buildCanonicalDataFromTagihan() -> assertStringStartsWith()
-     */
-    public function test_build_canonical_data_from_tagihan_starts_with_official_prefix(): void
-    {
-        $rsaService = new RsaSignatureService;
-        $tagihan = (new Tagihan)->forceFill([
-            'id' => 16,
-            'priode' => '2026-12',
-            'volume_pemakaian' => 24,
-            'total_tagihan' => 81000.0,
-        ]);
-        $tagihan->setRelation('unit', new UnitHunian(['nomor_rumah' => 'A-16']));
-
-        $canonical = $rsaService->buildCanonicalDataFromTagihan($tagihan);
-
-        $this->assertStringStartsWith('NOTA_TAGIHAN|', $canonical);
-    }
-
-    /**
-     * 12. RsaSignatureService::generateHashSha256() -> assertMatchesRegularExpression()
-     */
-    public function test_generate_hash_sha256_matches_64_lowercase_hex_format(): void
-    {
-        $rsaService = new RsaSignatureService;
-
-        $digest = $rsaService->generateHashSha256('NOTA_TAGIHAN|16|A-16|2026-12|24|81000.00|GRAND_SULAWESI');
-
-        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $digest);
-    }
-
-    /**
-     * 13. RsaSignatureService::buildQrPayloadForTagihan() -> assertStringContainsString()
-     */
-    public function test_build_qr_payload_for_tagihan_contains_type_and_hash_query_params(): void
-    {
-        $rsaService = new RsaSignatureService;
-        $hash = str_repeat('a', 64);
-
-        $qrUrl = $rsaService->buildQrPayloadForTagihan(
-            tagihanId: 16,
-            hashSha256: $hash,
-            signatureRsa: 'SIGNATURE_BASE64_SAMPLE_VALUE_1234567890',
-            baseUrl: 'https://grandsul-air.web.id',
-        );
-
-        $this->assertStringContainsString("type=tagihan&hash={$hash}", $qrUrl);
-    }
-
-    /**
-     * 14. RsaSignatureService::ensureKeyPair() -> assertFileExists()
-     */
-    public function test_ensure_key_pair_creates_rsa_public_key_file_on_disk(): void
-    {
-        $rsaService = new RsaSignatureService;
-        $publicKeyPath = (string) config('services.rsa.public_key_path', storage_path('app/keys/rsa_public_2048.pem'));
-
-        $rsaService->ensureKeyPair();
-
-        $this->assertFileExists($publicKeyPath);
     }
 
     /**

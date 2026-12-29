@@ -32,7 +32,7 @@ class MeterPhotoCleanupTest extends TestCase
 
     public function test_retaking_rejected_meter_photo_deletes_old_photo_file_automatically(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $petugas = User::factory()->create();
         $petugas->assignRole('petugas');
@@ -64,8 +64,8 @@ class MeterPhotoCleanupTest extends TestCase
             'confidence_score' => 95,
         ]);
 
-        $oldPath = $this->fakePngFile('rejected_old.png')->store('bacaan_meters', 'public');
-        Storage::disk('public')->assertExists($oldPath);
+        $oldPath = $this->fakePngFile('rejected_old.png')->store('bacaan_meters', 'local');
+        Storage::disk('local')->assertExists($oldPath);
 
         $bacaan = BacaanMeter::query()->create([
             'unit_id' => $unit->id,
@@ -97,13 +97,13 @@ class MeterPhotoCleanupTest extends TestCase
         $bacaan->refresh();
         $this->assertNotSame($oldPath, $bacaan->foto_meter);
         $this->assertSame('valid', $bacaan->status_verifikasi);
-        Storage::disk('public')->assertMissing($oldPath);
-        Storage::disk('public')->assertExists($bacaan->foto_meter);
+        Storage::disk('local')->assertMissing($oldPath);
+        Storage::disk('local')->assertExists($bacaan->foto_meter);
     }
 
     public function test_archive_cleanup_only_deletes_valid_lunas_photos_older_than_six_months(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         config()->set('services.meter_photo.retention_months', 6);
 
         $admin = User::factory()->create();
@@ -131,7 +131,7 @@ class MeterPhotoCleanupTest extends TestCase
             'nomor_wa' => '081200000101',
             'status_huni' => 'Dihuni',
         ]);
-        $eligiblePath = $this->fakePngFile('old_lunas.png')->store('bacaan_meters', 'public');
+        $eligiblePath = $this->fakePngFile('old_lunas.png')->store('bacaan_meters', 'local');
         $bacaanEligible = BacaanMeter::query()->create([
             'unit_id' => $unitEligible->id,
             'user_id' => $petugas->id,
@@ -163,7 +163,7 @@ class MeterPhotoCleanupTest extends TestCase
             'nomor_wa' => '081200000102',
             'status_huni' => 'Dihuni',
         ]);
-        $unpaidPath = $this->fakePngFile('old_unpaid.png')->store('bacaan_meters', 'public');
+        $unpaidPath = $this->fakePngFile('old_unpaid.png')->store('bacaan_meters', 'local');
         $bacaanUnpaid = BacaanMeter::query()->create([
             'unit_id' => $unitUnpaid->id,
             'user_id' => $petugas->id,
@@ -195,7 +195,7 @@ class MeterPhotoCleanupTest extends TestCase
             'nomor_wa' => '081200000103',
             'status_huni' => 'Dihuni',
         ]);
-        $terflagPath = $this->fakePngFile('old_terflag.png')->store('bacaan_meters', 'public');
+        $terflagPath = $this->fakePngFile('old_terflag.png')->store('bacaan_meters', 'local');
         BacaanMeter::query()->create([
             'unit_id' => $unitTerflag->id,
             'user_id' => $petugas->id,
@@ -216,7 +216,7 @@ class MeterPhotoCleanupTest extends TestCase
             'nomor_wa' => '081200000104',
             'status_huni' => 'Dihuni',
         ]);
-        $recentPath = $this->fakePngFile('recent_lunas.png')->store('bacaan_meters', 'public');
+        $recentPath = $this->fakePngFile('recent_lunas.png')->store('bacaan_meters', 'local');
         $bacaanRecent = BacaanMeter::query()->create([
             'unit_id' => $unitRecent->id,
             'user_id' => $petugas->id,
@@ -273,11 +273,11 @@ class MeterPhotoCleanupTest extends TestCase
 
         $bacaanEligible->refresh();
         $this->assertSame(MeterPhotoStorageService::ARCHIVED_MARKER, $bacaanEligible->foto_meter);
-        Storage::disk('public')->assertMissing($eligiblePath);
+        Storage::disk('local')->assertMissing($eligiblePath);
 
-        Storage::disk('public')->assertExists($unpaidPath);
-        Storage::disk('public')->assertExists($terflagPath);
-        Storage::disk('public')->assertExists($recentPath);
+        Storage::disk('local')->assertExists($unpaidPath);
+        Storage::disk('local')->assertExists($terflagPath);
+        Storage::disk('local')->assertExists($recentPath);
 
         $this->assertDatabaseHas('audit_logs', [
             'user_id' => $admin->id,
@@ -303,7 +303,7 @@ class MeterPhotoCleanupTest extends TestCase
 
     public function test_valid_unit_cannot_be_re_uploaded_or_overwritten_in_same_month(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $petugas = User::factory()->create();
         $petugas->assignRole('petugas');
@@ -321,7 +321,7 @@ class MeterPhotoCleanupTest extends TestCase
         ]);
 
         $now = now();
-        $existingPath = $this->fakePngFile('already_valid.png')->store('bacaan_meters', 'public');
+        $existingPath = $this->fakePngFile('already_valid.png')->store('bacaan_meters', 'local');
 
         $bacaan = BacaanMeter::query()->create([
             'unit_id' => $unit->id,
@@ -354,7 +354,7 @@ class MeterPhotoCleanupTest extends TestCase
         $bacaan->refresh();
         $this->assertSame(115, (int) $bacaan->angka_meter);
         $this->assertSame($existingPath, $bacaan->foto_meter);
-        Storage::disk('public')->assertExists($existingPath);
+        Storage::disk('local')->assertExists($existingPath);
         $this->assertSame(1, BacaanMeter::query()->where('unit_id', $unit->id)->count());
     }
 

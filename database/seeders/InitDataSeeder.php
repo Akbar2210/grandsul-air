@@ -51,9 +51,9 @@ class InitDataSeeder extends Seeder
         }
 
         // 5. Data Master Skema Tarif Progresif
-        $tarif1 = TarifAir::firstOrCreate(['blok_konsumsi' => '0 - 10 m³'], ['batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 2000]);
-        $tarif2 = TarifAir::firstOrCreate(['blok_konsumsi' => '11 - 20 m³'], ['batas_bawah' => 11, 'batas_atas' => 20, 'tarif_per_m3' => 3000]);
-        $tarif3 = TarifAir::firstOrCreate(['blok_konsumsi' => '> 20 m³'], ['batas_bawah' => 21, 'batas_atas' => null, 'tarif_per_m3' => 5000]);
+        $tarif1 = TarifAir::firstOrCreate(['blok_konsumsi' => '0 - 10 m³'], ['batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 5000]);
+        $tarif2 = TarifAir::firstOrCreate(['blok_konsumsi' => '11 - 20 m³'], ['batas_bawah' => 11, 'batas_atas' => 20, 'tarif_per_m3' => 6000]);
+        $tarif3 = TarifAir::firstOrCreate(['blok_konsumsi' => '> 20 m³'], ['batas_bawah' => 21, 'batas_atas' => null, 'tarif_per_m3' => 7000]);
 
         // 6. Data Unit Hunian Sesuai SRS Lampiran C & Mockup
         $sampleUnits = [
@@ -121,7 +121,7 @@ class InitDataSeeder extends Seeder
                 );
 
                 if ($data['status'] === 'valid') {
-                    $totalTagihan = ($pemakaian <= 10) ? ($pemakaian * 2000) : (20000 + ($pemakaian - 10) * 3000);
+                    $totalTagihan = ($pemakaian <= 10) ? ($pemakaian * 5000) : (50000 + ($pemakaian - 10) * 6000);
                     $tagihan = Tagihan::firstOrCreate(
                         [
                             'unit_id' => $unit->id,

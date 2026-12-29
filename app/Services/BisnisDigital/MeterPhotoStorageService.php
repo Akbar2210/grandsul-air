@@ -12,6 +12,9 @@ class MeterPhotoStorageService
 {
     public const ARCHIVED_MARKER = 'archived_cleaned';
 
+    /** Penanda bacaan yang sengaja disimpan petugas tanpa foto (alasan ada di catatan). */
+    public const NO_PHOTO = 'tanpa_foto';
+
     /**
      * Penanda bawaan untuk data historis awal/seeder sebelum kamera aktif digunakan.
      *
@@ -30,7 +33,7 @@ class MeterPhotoStorageService
     /**
      * Mengklasifikasikan kondisi foto pada bacaan meter agar view tidak menampilkan broken image.
      *
-     * @return 'present'|'historical'|'archived'|'missing'
+     * @return 'present'|'historical'|'archived'|'missing'|'none'
      */
     public function classifyPhotoState(?string $fotoMeter): string
     {
@@ -38,6 +41,10 @@ class MeterPhotoStorageService
 
         if ($path === '' || in_array($path, self::PLACEHOLDER_FILES, true)) {
             return 'historical';
+        }
+
+        if ($path === self::NO_PHOTO) {
+            return 'none';
         }
 
         if ($path === self::ARCHIVED_MARKER) {
@@ -52,7 +59,7 @@ class MeterPhotoStorageService
     }
 
     /**
-     * Menghasilkan URL publik foto hanya jika berkas fisiknya benar-benar tersedia.
+     * Menghasilkan URL foto (wajib login) hanya jika berkas fisiknya benar-benar tersedia.
      */
     public function resolvePublicUrl(?string $fotoMeter): ?string
     {
@@ -60,31 +67,15 @@ class MeterPhotoStorageService
             return null;
         }
 
-        return asset('storage/'.ltrim((string) $fotoMeter, '/'));
+        return route('foto-meter', ['path' => ltrim((string) $fotoMeter, '/')]);
     }
 
     /**
-     * Menyimpan foto unggahan ke disk publik tanpa salinan ganda jika symlink/junction aktif.
+     * Menyimpan foto unggahan ke disk privat (tidak dapat diakses tanpa login).
      */
     public function storeUploadedPhoto(UploadedFile $file): string
     {
-        $fotoPath = $file->store('bacaan_meters', 'public');
-
-        if (! $this->isPublicStorageLinked()) {
-            try {
-                $sourcePath = storage_path('app/public/'.$fotoPath);
-                $destPath = public_path('storage/'.$fotoPath);
-
-                if (file_exists($sourcePath)) {
-                    @mkdir(dirname($destPath), 0755, true);
-                    @copy($sourcePath, $destPath);
-                }
-            } catch (\Throwable) {
-                // Tetap lanjut memakai disk public Laravel jika copy fallback gagal
-            }
-        }
-
-        return $fotoPath;
+        return $file->store('bacaan_meters', 'local');
     }
 
     /**
@@ -96,7 +87,7 @@ class MeterPhotoStorageService
     {
         $path = ltrim(trim((string) $fotoMeter), '/');
 
-        if ($path === '' || in_array($path, self::PLACEHOLDER_FILES, true) || $path === self::ARCHIVED_MARKER) {
+        if ($path === '' || in_array($path, self::PLACEHOLDER_FILES, true) || $path === self::ARCHIVED_MARKER || $path === self::NO_PHOTO) {
             return ['deleted' => false, 'bytes' => 0];
         }
 
@@ -112,21 +103,13 @@ class MeterPhotoStorageService
         $deleted = false;
         $bytes = 0;
 
-        if (Storage::disk('public')->exists($path)) {
+        if (Storage::disk('local')->exists($path)) {
             try {
-                $bytes += (int) Storage::disk('public')->size($path);
+                $bytes += (int) Storage::disk('local')->size($path);
             } catch (\Throwable) {
             }
 
-            if (Storage::disk('public')->delete($path)) {
-                $deleted = true;
-            }
-        }
-
-        $publicMirrorPath = public_path('storage/'.$path);
-        if (! $this->isPublicStorageLinked() && is_file($publicMirrorPath)) {
-            $bytes += (int) (@filesize($publicMirrorPath) ?: 0);
-            if (@unlink($publicMirrorPath)) {
+            if (Storage::disk('local')->delete($path)) {
                 $deleted = true;
             }
         }
@@ -152,7 +135,7 @@ class MeterPhotoStorageService
             ->where('status_verifikasi', 'valid')
             ->whereNotNull('foto_meter')
             ->where('foto_meter', '!=', '')
-            ->whereNotIn('foto_meter', array_merge(self::PLACEHOLDER_FILES, [self::ARCHIVED_MARKER]))
+            ->whereNotIn('foto_meter', array_merge(self::PLACEHOLDER_FILES, [self::ARCHIVED_MARKER, self::NO_PHOTO]))
             ->whereHas('tagihan', function (Builder $query): void {
                 $query->where('status_bayar', 'lunas');
             });
@@ -227,21 +210,6 @@ class MeterPhotoStorageService
 
     private function photoFileExists(string $fotoMeter): bool
     {
-        $path = ltrim($fotoMeter, '/');
-
-        return Storage::disk('public')->exists($path) || is_file(public_path('storage/'.$path));
-    }
-
-    private function isPublicStorageLinked(): bool
-    {
-        $publicStorage = public_path('storage');
-        if (is_link($publicStorage)) {
-            return true;
-        }
-
-        $realPublic = @realpath($publicStorage);
-        $realTarget = @realpath(storage_path('app/public'));
-
-        return $realPublic !== false && $realTarget !== false && $realPublic === $realTarget;
+        return Storage::disk('local')->exists(ltrim($fotoMeter, '/'));
     }
 }

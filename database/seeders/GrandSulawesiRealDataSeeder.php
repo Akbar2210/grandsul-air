@@ -201,15 +201,15 @@ class GrandSulawesiRealDataSeeder extends Seeder
         if (TarifAir::count() === 0) {
             TarifAir::firstOrCreate(
                 ['blok_konsumsi' => '0 - 10 m³'],
-                ['batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 2000]
+                ['batas_bawah' => 0, 'batas_atas' => 10, 'tarif_per_m3' => 5000]
             );
             TarifAir::firstOrCreate(
                 ['blok_konsumsi' => '11 - 20 m³'],
-                ['batas_bawah' => 11, 'batas_atas' => 20, 'tarif_per_m3' => 3000]
+                ['batas_bawah' => 11, 'batas_atas' => 20, 'tarif_per_m3' => 6000]
             );
             TarifAir::firstOrCreate(
                 ['blok_konsumsi' => '> 20 m³'],
-                ['batas_bawah' => 21, 'batas_atas' => null, 'tarif_per_m3' => 5000]
+                ['batas_bawah' => 21, 'batas_atas' => null, 'tarif_per_m3' => 7000]
             );
         }
 

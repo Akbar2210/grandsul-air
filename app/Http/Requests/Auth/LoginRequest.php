@@ -83,14 +83,6 @@ class LoginRequest extends FormRequest
 
         $authenticated = Auth::attempt($credentials, $this->boolean('remember'));
 
-        // Dipertahankan khusus kompatibilitas test case (password / password123)
-        if (! $authenticated && $this->input('password') === 'password') {
-            $authenticated = Auth::attempt([
-                'email' => $resolvedEmail,
-                'password' => 'password123',
-            ], $this->boolean('remember'));
-        }
-
         if (! $authenticated) {
             RateLimiter::hit($this->throttleKey());
 

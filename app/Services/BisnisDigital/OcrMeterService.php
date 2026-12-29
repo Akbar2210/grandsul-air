@@ -178,7 +178,7 @@ class OcrMeterService
      */
     public function optimizeImageForAi(string $binaryData): string
     {
-        if (strlen($binaryData) < 150000) {
+        if (strlen($binaryData) < 600000) {
             return $binaryData;
         }
 
@@ -194,7 +194,7 @@ class OcrMeterService
 
             $w = imagesx($src);
             $h = imagesy($src);
-            $maxDim = 1024;
+            $maxDim = 1600;
 
             if ($w > $maxDim || $h > $maxDim) {
                 if ($w > $h) {
@@ -300,8 +300,14 @@ class OcrMeterService
             'message' => 'OCR gagal membaca angka, silakan input manual',
         ];
 
+        $mulai = microtime(true);
+
         foreach ($models as $model) {
             foreach ($this->prioritizeAvailableKeys($apiKeys, $model) as $entry) {
+                // Batasi total waktu tunggu agar petugas tidak menunggu semua cadangan saat jaringan buruk
+                if (microtime(true) - $mulai > 30) {
+                    return $lastFailure;
+                }
                 $attempt = $this->requestGeminiVisionOnce($base64Image, $entry['key'], $model);
                 $lastFailure = $attempt['result'];
 
@@ -418,14 +424,15 @@ class OcrMeterService
     {
         $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
 
-        $prompt = "Baca seluruh digit utama pada jendela roller meteran air (biasanya 5 kotak hitam seperti 00724 -> 724, abaikan nol di depan; jika ada digit roller merah atau jarum dial merah kecil di bawah, abaikan angka merah) atau angka utama pada foto uji.\n".
-            "Teliti terhadap tiap digit dari kiri ke kanan (jangan melewatkan digit terakhir meski sedang setengah berputar). Ambil bilangan bulat positif.\n".
-            "Skor confidence (0-100): digit terbaca jelas walau sedikit miring atau silau kaca ringan = 85-98; sangat blur/gelap dan meragukan = 50-68; tidak terbaca sama sekali = null & 0.\n".
-            'Balas JSON murni: {"digits":724,"confidence":95,"raw_text":"00724"}';
+        $prompt = "Baca stand meter air pada foto.\n".
+            "Jendela roller biasanya berisi 5 kotak berlatar HITAM (m³, inilah stand meter), dan sering langsung disambung kotak/angka MERAH di kanannya (liter, BUKAN stand meter). Perhatikan warna latar tiap kotak. Abaikan jarum dial, nomor seri, dan semua teks atau angka lain di luar jendela. Jika foto tidak memuat meteran, anggap angka utama yang paling besar sebagai kotak hitam.\n".
+            "Tulis isi tiap kotak satu per satu dari kiri ke kanan: \"kotak\" hanya kotak hitam termasuk nol di depan, \"merah\" kotak merah (kosongkan bila tidak ada). Jangan menambah, mengulang, atau melewatkan digit. Roller yang berada di antara dua angka: ambil angka yang akan ditinggalkan (yang lebih kecil; antara 9 dan 0 ambil 9). Perhatikan pasangan mirip: 3/8, 5/6, 1/7, 0/8, 6/8. Kotak yang tidak bisa dipastikan ditulis \"?\".\n".
+            "\"digits\" adalah bilangan dari \"kotak\" saja. confidence (0-100): semua digit jelas = 85-98; ada digit yang meragukan = 50-68; tidak ada angka terbaca = digits null & confidence 0.\n".
+            'Balas JSON murni: {"kotak":["0","0","7","2","4"],"merah":["3","1","5"],"digits":724,"confidence":95}';
 
         $generationConfig = [
-            'temperature' => 0.1,
-            'maxOutputTokens' => 128,
+            'temperature' => 0,
+            'maxOutputTokens' => 256,
             'response_mime_type' => 'application/json',
         ];
 
@@ -437,7 +444,7 @@ class OcrMeterService
 
         try {
             $response = Http::connectTimeout(3)
-                ->timeout(8)
+                ->timeout(12)
                 ->withHeaders([
                     'x-goog-api-key' => $apiKey,
                 ])
@@ -496,7 +503,8 @@ class OcrMeterService
                             'success' => true,
                             'suggested_digits' => $fallbackDigits,
                             'raw_text' => (string) $fallbackDigits,
-                            'confidence_score' => 92.0,
+                            // Jawaban AI rusak/terpotong: angkanya belum bisa dipercaya, wajib dicek.
+                            'confidence_score' => 50.0,
                             'provider' => 'gemini',
                             'message' => 'Angka berhasil dideteksi.',
                         ],
@@ -525,6 +533,23 @@ class OcrMeterService
 
             $digits = (int) $data['digits'];
             $confidence = isset($data['confidence']) ? (float) $data['confidence'] : 95.0;
+
+            // Cek silang: angka dirakit ulang dari tiap kotak roller. Bila berbeda atau ada
+            // kotak yang ragu, confidence diturunkan agar wajib dicek manusia.
+            if (is_array($data['kotak'] ?? null) && $data['kotak'] !== []) {
+                $rangkaian = implode('', array_map(fn ($k): string => trim((string) $k), $data['kotak']));
+                if (! ctype_digit($rangkaian)) {
+                    $confidence = min($confidence, 50.0);
+                } elseif ((int) $rangkaian !== $digits) {
+                    $digits = (int) $rangkaian;
+                    $confidence = min($confidence, 60.0);
+                }
+            }
+            // Stand meter rumah tangga maksimal 5 digit; lebih dari itu biasanya angka merah ikut terbaca.
+            if ($digits > 99999) {
+                $confidence = min($confidence, 60.0);
+            }
+
             $message = 'Angka meteran berhasil dideteksi.';
 
             if ($confidence > 0 && $confidence < self::MIN_OCR_CONFIDENCE) {
@@ -859,7 +884,7 @@ class OcrMeterService
     ): array {
         // Jika OCR gagal total membaca foto (Confidence 0%), wajib ditandai untuk verifikasi Admin meski diinput manual
         if ($confidenceScore !== null && $confidenceScore <= 0.0) {
-            $pemakaianFallback = ($isFirstReading || $angkaBulanLalu <= 0) ? 0.0 : ($angkaSekarang - $angkaBulanLalu);
+            $pemakaianFallback = $isFirstReading ? 0.0 : ($angkaSekarang - $angkaBulanLalu);
 
             return [
                 'status_verifikasi' => 'ter_flag',
@@ -870,7 +895,7 @@ class OcrMeterService
 
         // Rule OCR confidence rendah berlaku untuk semua bacaan (termasuk pencatatan perdana) jika belum dikoreksi manual
         if (! $isOcrCorrected && $confidenceScore !== null && $confidenceScore < self::MIN_OCR_CONFIDENCE) {
-            $pemakaianFallback = ($isFirstReading || $angkaBulanLalu <= 0) ? 0.0 : ($angkaSekarang - $angkaBulanLalu);
+            $pemakaianFallback = $isFirstReading ? 0.0 : ($angkaSekarang - $angkaBulanLalu);
 
             return [
                 'status_verifikasi' => 'ter_flag',
@@ -880,7 +905,7 @@ class OcrMeterService
         }
 
         // Jika pencatatan perdana (stand awal / belum ada riwayat bulan lalu)
-        if ($isFirstReading || $angkaBulanLalu <= 0) {
+        if ($isFirstReading) {
             return [
                 'status_verifikasi' => 'valid',
                 'catatan_anomali' => null,

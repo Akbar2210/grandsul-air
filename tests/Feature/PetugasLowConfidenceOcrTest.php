@@ -61,6 +61,7 @@ class PetugasLowConfidenceOcrTest extends TestCase
         $response = $this->actingAs($petugas)->post(route('petugas.pindai.store'), [
             'unit_id' => $unit->id,
             'angka_meter' => 1820,
+            'catatan' => 'Meteran tidak bisa difoto',
             'latitude' => -4.007243,
             'longitude' => 119.661131,
             'confidence_score' => 67,
@@ -109,6 +110,7 @@ class PetugasLowConfidenceOcrTest extends TestCase
         $response = $this->actingAs($petugas)->post(route('petugas.pindai.store'), [
             'unit_id' => $unit->id,
             'angka_meter' => 12344,
+            'catatan' => 'Meteran tidak bisa difoto',
             'latitude' => -4.007243,
             'longitude' => 119.661131,
             'confidence_score' => 67,
@@ -181,6 +183,7 @@ class PetugasLowConfidenceOcrTest extends TestCase
         $response = $this->actingAs($petugas)->post(route('petugas.pindai.store'), [
             'unit_id' => $unit->id,
             'angka_meter' => 1715,
+            'catatan' => 'Meteran tidak bisa difoto',
             'latitude' => -4.03107348,
             'longitude' => 119.62739768,
             'confidence_score' => 0,

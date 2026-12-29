@@ -15,7 +15,6 @@ use App\Models\UnitHunian;
 use App\Models\User;
 use App\Services\BatchProcessing\BatchTagihanService;
 use App\Services\BisnisDigital\MeterPhotoStorageService;
-use App\Services\CyberSecurity\RsaSignatureService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Bus\Batch;
@@ -603,6 +602,16 @@ class DashboardController extends Controller
                 ]);
         }
 
+        // Tagihan manual tidak boleh menimpa catatan meter petugas pada bulan yang sama.
+        if ($hasStandMeter && BacaanMeter::where('unit_id', $unit->id)->where('bulan', $bulan)->where('tahun', $tahun)->where('status_verifikasi', '!=', 'ditolak')->exists()) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->withErrors([
+                    'angka_meter' => "Periode {$periodeLabel} sudah punya catatan meter. Kosongkan stand meter, cukup isi volume atau nominal.",
+                ]);
+        }
+
         if ($hasVolume) {
             $volume = (int) $validated['volume_pemakaian'];
         } elseif ($hasStandMeter) {
@@ -627,7 +636,8 @@ class DashboardController extends Controller
         }
 
         $bacaanId = null;
-        if ($hasStandMeter || $hasVolume) {
+        // Catatan meter hanya dibuat bila stand meter asli diisi; volume saja bukan angka meter.
+        if ($hasStandMeter) {
             $bacaan = BacaanMeter::updateOrCreate(
                 [
                     'unit_id' => $unit->id,
@@ -638,7 +648,7 @@ class DashboardController extends Controller
                     'user_id' => Auth::id(),
                     'foto_meter' => 'manual_input.jpg',
                     'angka_meter_bulanlalu' => $angkaLalu,
-                    'angka_meter' => $hasStandMeter ? $angkaSekarang : ($angkaLalu + $volume),
+                    'angka_meter' => $angkaSekarang,
                     'status_verifikasi' => 'valid',
                     'is_ocr_corrected' => true,
                     'catatan_anomali' => $request->filled('catatan')
@@ -882,12 +892,11 @@ class DashboardController extends Controller
     public function cetakNotaTagihan(
         int $id,
         Request $request,
-        RsaSignatureService $rsaSignatureService,
         BatchTagihanService $batchTagihanService
     ) {
         $tagihan = Tagihan::with(['unit.blok', 'bacaanMeter', 'pembayarans'])->findOrFail($id);
         $pembayaran = $tagihan->pembayarans?->sortByDesc('id')->first();
-        $notaData = $this->prepareNotaViewData($tagihan, $rsaSignatureService, $batchTagihanService);
+        $notaData = $this->prepareNotaViewData($tagihan, $batchTagihanService);
 
         $isLunas = $tagihan->status_bayar === 'lunas';
 
@@ -1070,12 +1079,13 @@ class DashboardController extends Controller
             'resolved_tagihan_ids.*' => ['required', 'integer', 'exists:tagihans,id'],
             'jumlah_bayar' => ['required', 'numeric', 'min:1000'],
             'metode_bayar' => ['required', 'in:Tunai,Transfer'],
-            'tgl_bayar' => ['required', 'date'],
+            'tgl_bayar' => ['required', 'date', 'before_or_equal:today'],
             'bukti_transfer' => ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:2048'],
         ], [
             'resolved_tagihan_ids.required' => 'Pilih minimal satu bulan tagihan yang ingin dibayar.',
             'resolved_tagihan_ids.min' => 'Pilih minimal satu bulan tagihan yang ingin dibayar.',
             'jumlah_bayar.required' => 'Nominal pembayaran wajib diisi.',
+            'tgl_bayar.before_or_equal' => 'Tanggal pembayaran tidak boleh di masa depan.',
             'jumlah_bayar.min' => 'Nominal pembayaran minimal Rp 1.000.',
             'bukti_transfer.mimes' => 'Bukti transfer harus berupa file gambar JPG atau PNG.',
             'bukti_transfer.max' => 'Ukuran file bukti transfer maksimal 2 MB.',
@@ -1111,10 +1121,20 @@ class DashboardController extends Controller
 
         $now = Carbon::now();
         $jumlahBayar = (float) $validated['jumlah_bayar'];
+
+        $maksimalBayar = (float) $bills->sum(fn (Tagihan $b): float => $b->getSisaKewajiban($now));
+        // Tidak ada sistem cicilan: nominal harus sama persis dengan sisa tagihan.
+        if (abs($jumlahBayar - $maksimalBayar) >= 1) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->withErrors(['jumlah_bayar' => 'Pembayaran harus lunas. Nominal bayar harus tepat Rp '.number_format($maksimalBayar, 0, ',', '.').' (termasuk denda).']);
+        }
+
         $metodeBayar = (string) $validated['metode_bayar'];
         $tglBayar = (string) $validated['tgl_bayar'];
         $buktiTransferPath = ($metodeBayar === 'Transfer' && $request->hasFile('bukti_transfer'))
-            ? $request->file('bukti_transfer')->store('bukti_transfer', 'public')
+            ? $request->file('bukti_transfer')->store('bukti_transfer', 'local')
             : null;
         $unit = $bills->first()->unit;
         $user = Auth::user();
@@ -1123,12 +1143,10 @@ class DashboardController extends Controller
             /** @var Tagihan $tagihan */
             $tagihan = $bills->first();
             $dendaEfektif = $tagihan->getDendaEfektif($now);
-            $sudahDibayar = $tagihan->getTotalTerbayar();
-            $totalKewajiban = (float) $tagihan->total_tagihan + $dendaEfektif;
 
             $createdPembayaran = null;
 
-            DB::transaction(function () use ($tagihan, $jumlahBayar, $metodeBayar, $tglBayar, $buktiTransferPath, $dendaEfektif, $sudahDibayar, $totalKewajiban, &$createdPembayaran): void {
+            DB::transaction(function () use ($tagihan, $jumlahBayar, $metodeBayar, $tglBayar, $buktiTransferPath, $dendaEfektif, &$createdPembayaran): void {
                 $createdPembayaran = Pembayaran::create([
                     'tagihan_id' => $tagihan->id,
                     'jumlah_bayar' => $jumlahBayar,
@@ -1139,9 +1157,8 @@ class DashboardController extends Controller
                 ]);
 
                 $tagihan->denda = $dendaEfektif;
-                $tagihan->status_bayar = (($sudahDibayar + $jumlahBayar) >= $totalKewajiban)
-                    ? 'lunas'
-                    : 'sebagian';
+                $tagihan->status_bayar = 'lunas';
+
                 $tagihan->save();
             });
 
@@ -1188,15 +1205,6 @@ class DashboardController extends Controller
 
         // Pembayaran beberapa bulan / sekaligus
         $totalKewajibanTerpilih = (float) $bills->sum(fn (Tagihan $b): float => $b->getSisaKewajiban($now));
-        if ($jumlahBayar < $totalKewajibanTerpilih) {
-            return redirect()
-                ->back()
-                ->withInput()
-                ->withErrors([
-                    'jumlah_bayar' => "Untuk pembayaran sekaligus ({$bills->count()} bulan), nominal bayar minimal Rp ".number_format($totalKewajibanTerpilih, 0, ',', '.').' (termasuk denda). Jika ingin membayar sebagian, pilih 1 bulan saja.',
-                ]);
-        }
-
         $totalDendaDibayar = 0.0;
         $periodeLabels = [];
         $createdNotas = [];
@@ -1265,21 +1273,21 @@ class DashboardController extends Controller
     }
 
     /**
-     * Tampilkan file bukti transfer pembayaran yang tersimpan di storage public.
+     * Tampilkan file bukti transfer pembayaran yang tersimpan di folder privat.
      */
     public function lihatBuktiTransfer(int $id)
     {
         $pembayaran = Pembayaran::findOrFail($id);
 
-        if (! $pembayaran->bukti_transfer || ! Storage::disk('public')->exists($pembayaran->bukti_transfer)) {
+        if (! $pembayaran->bukti_transfer || ! Storage::disk('local')->exists($pembayaran->bukti_transfer)) {
             abort(404, 'Bukti transfer tidak ditemukan.');
         }
 
-        return response()->file(Storage::disk('public')->path($pembayaran->bukti_transfer));
+        return response()->file(Storage::disk('local')->path($pembayaran->bukti_transfer));
     }
 
     /**
-     * 5. Riwayat Pembayaran & Cetak Nota Kriptografis
+     * 5. Riwayat Pembayaran & Cetak Nota
      * Sesuai SRS Page 12 & Lampiran B (e)
      */
     public function riwayatPembayaran(Request $request)
@@ -1331,18 +1339,17 @@ class DashboardController extends Controller
     }
 
     /**
-     * Cetak Nota Kriptografis Ber-QR (RSA-2048 + SHA-256) dari Riwayat Pembayaran (HTML Preview atau DomPDF)
+     * Cetak Nota dari Riwayat Pembayaran (HTML Preview atau DomPDF)
      */
     public function cetakNota(
         $id,
         Request $request,
-        RsaSignatureService $rsaSignatureService,
         BatchTagihanService $batchTagihanService
     ) {
         $pembayaran = Pembayaran::with(['tagihan.unit.blok', 'tagihan.bacaanMeter'])->findOrFail($id);
         $tagihan = $pembayaran->tagihan;
         $user = Auth::user();
-        $notaData = $this->prepareNotaViewData($tagihan, $rsaSignatureService, $batchTagihanService);
+        $notaData = $this->prepareNotaViewData($tagihan, $batchTagihanService);
 
         $isLunas = $tagihan->status_bayar === 'lunas';
 
@@ -1354,7 +1361,7 @@ class DashboardController extends Controller
 
         AuditLog::create([
             'user_id' => $user->id,
-            'aktivitas' => ($isLunas ? 'Mencetak' : 'Melihat pratinjau')." nota kriptografis resmi untuk Unit {$tagihan->unit->nomor_rumah} (Hash: ".substr($notaData['hashSha256'], 0, 10).'...)',
+            'aktivitas' => ($isLunas ? 'Mencetak' : 'Melihat pratinjau')." nota rekening air untuk Unit {$tagihan->unit->nomor_rumah}",
             'ip_address' => $request->ip(),
             'timestamp' => Carbon::now(),
         ]);
@@ -1370,7 +1377,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * Render Nota Rekening Air menjadi PDF (DomPDF A5 Landscape) dengan logo & QR tertanam base64.
+     * Render Nota Rekening Air menjadi PDF (DomPDF A5 Landscape) dengan logo tertanam base64.
      *
      * @param  array<string, mixed>  $notaData
      */
@@ -1384,7 +1391,6 @@ class DashboardController extends Controller
             'tagihan' => $tagihan,
             'pembayaran' => $pembayaran,
             'logoDataUri' => $this->getLogoAristaDataUri(),
-            'qrDataUri' => $this->qrSvgToDataUri((string) $notaData['qrSvg']),
         ]))->setPaper('a5', 'landscape');
 
         $safeUnit = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) ($tagihan->unit->nomor_rumah ?? 'unit'));
@@ -1424,36 +1430,13 @@ class DashboardController extends Controller
     }
 
     /**
-     * Mengubah SVG QR Code menjadi data URI base64 agar selalu tampil bersih di DomPDF.
-     */
-    private function qrSvgToDataUri(string $qrSvg): string
-    {
-        return 'data:image/svg+xml;base64,'.base64_encode($qrSvg);
-    }
-
-    /**
-     * Menyiapkan tanda tangan digital, kode QR, dan rincian blok tarif dinamis untuk tampilan nota cetak.
+     * Menyiapkan rincian blok tarif dinamis untuk tampilan nota cetak.
      *
-     * @return array{
-     *     canonicalData: string,
-     *     hashSha256: string,
-     *     signatureRsa: string,
-     *     qrPayload: string,
-     *     qrSvg: string,
-     *     rincianTarif: array<string, mixed>
-     * }
+     * @return array{rincianTarif: array<string, mixed>}
      */
-    private function prepareNotaViewData(
-        Tagihan $tagihan,
-        RsaSignatureService $rsaSignatureService,
-        BatchTagihanService $batchTagihanService
-    ): array {
+    private function prepareNotaViewData(Tagihan $tagihan, BatchTagihanService $batchTagihanService): array
+    {
         return [
-            'canonicalData' => '',
-            'hashSha256' => '',
-            'signatureRsa' => '',
-            'qrPayload' => '',
-            'qrSvg' => '',
             'rincianTarif' => $batchTagihanService->hitungTagihanProgresif((float) ($tagihan->volume_pemakaian ?? 0)),
         ];
     }
@@ -2185,7 +2168,7 @@ class DashboardController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|max:255',
-            'password' => 'required|string|min:6',
+            'password' => 'required|string|min:8',
             'zona_type' => 'nullable|string',
             'zona_blok' => 'nullable|array',
         ]);
@@ -2242,7 +2225,7 @@ class DashboardController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|max:255',
-            'password' => 'nullable|string|min:6',
+            'password' => 'nullable|string|min:8',
             'zona_type' => 'nullable|string',
             'zona_blok' => 'nullable|array',
         ]);

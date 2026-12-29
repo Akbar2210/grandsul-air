@@ -182,6 +182,8 @@
                         </div>
                         @if(($selectedPhotoState ?? null) === 'archived')
                             <p class="mt-2.5 text-[10px] text-[#94A3B8] text-center">Arsip foto periode lama telah dibersihkan sistem (angka pembacaan tetap tersimpan).</p>
+                        @elseif(($selectedPhotoState ?? null) === 'none')
+                            <p class="mt-2.5 text-[11px] text-[#FCD34D] text-center">Disimpan tanpa foto. {{ $selected->catatan_anomali }}</p>
                         @elseif(($selectedPhotoState ?? null) === 'historical')
                             <p class="mt-2.5 text-[10px] text-[#94A3B8] text-center">Data historis awal sebelum pemindaian kamera aktif (simulasi dial meter).</p>
                         @endif

@@ -4,12 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\BacaanMeter;
-use App\Models\DigitalSignature;
 use App\Models\Notifikasi;
 use App\Models\Tagihan;
 use App\Models\UnitHunian;
 use App\Models\User;
-use App\Services\CyberSecurity\QrVerificationService;
 use Database\Seeders\KatalonTestCaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use RuntimeException;
@@ -63,22 +61,6 @@ class KatalonTestCaseSeederTest extends TestCase
                 "Unit {$unitCode} harus memiliki bacaan berstatus ter_flag."
             );
         }
-
-        // Nota Sah (E-73) & Nota Manipulasi DB (E-99) (TC_029 - TC_035)
-        /** @var QrVerificationService $qrService */
-        $qrService = app(QrVerificationService::class);
-
-        $unitE73 = UnitHunian::query()->where('nomor_rumah', 'E-73')->firstOrFail();
-        $tagihanE73 = Tagihan::query()->where('unit_id', $unitE73->id)->where('priode', '2026-11')->firstOrFail();
-        $sigE73 = DigitalSignature::query()->where('tagihan_id', $tagihanE73->id)->firstOrFail();
-        $resE73 = $qrService->verifyScannedReceipt($tagihanE73->id, $sigE73->hash_sha256, substr((string) $sigE73->digital_signature, 0, 32), 'tagihan', true);
-        $this->assertTrue($resE73['is_authentic']);
-
-        $unitE99 = UnitHunian::query()->where('nomor_rumah', 'E-99')->firstOrFail();
-        $tagihanE99 = Tagihan::query()->where('unit_id', $unitE99->id)->where('priode', '2026-11')->firstOrFail();
-        $sigE99 = DigitalSignature::query()->where('tagihan_id', $tagihanE99->id)->firstOrFail();
-        $resE99 = $qrService->verifyScannedReceipt($tagihanE99->id, $sigE99->hash_sha256, substr((string) $sigE99->digital_signature, 0, 32), 'tagihan', true);
-        $this->assertFalse($resE99['is_authentic']);
 
         // Unit Pembayaran (TC_037 - TC_039) & Cetak Nota Sebagian/Belum Lunas (TC_030 - TC_031)
         foreach (['A-75' => 'belum_lunas', 'F-74' => 'sebagian', 'B-76' => 'belum_lunas', 'C-77' => 'belum_lunas', 'D-78' => 'belum_lunas'] as $code => $expectedStatus) {

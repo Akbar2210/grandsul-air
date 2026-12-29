@@ -104,29 +104,19 @@ class PembayaranTest extends TestCase
         $page->assertSeeInOrder(['Simpan', 'bg-[#DCFCE7]', 'Pembayaran berhasil'], false);
     }
 
-    public function test_partial_payment_stays_on_pembayaran_page_and_marks_status_sebagian(): void
+    public function test_partial_payment_is_rejected_because_there_is_no_installment(): void
     {
         ['admin' => $admin, 'tagihan' => $tagihan] = $this->createAdminAndUnpaidTagihan();
 
-        $response = $this->actingAs($admin)->post(route('admin.pembayaran.store'), [
+        $this->actingAs($admin)->post(route('admin.pembayaran.store'), [
             'tagihan_id' => $tagihan->id,
             'jumlah_bayar' => 15000,
             'metode_bayar' => 'Transfer',
             'tgl_bayar' => '2026-11-28',
-        ]);
+        ])->assertSessionHasErrors('jumlah_bayar');
 
-        $response->assertRedirect(route('admin.pembayaran'));
-        $response->assertSessionHas('pembayaran_success');
-
-        $this->assertDatabaseHas('tagihans', [
-            'id' => $tagihan->id,
-            'status_bayar' => 'sebagian',
-        ]);
-
-        $page = $this->actingAs($admin)->get(route('admin.pembayaran'));
-        $page->assertOk();
-        $page->assertSee('Pembayaran berhasil');
-        $page->assertSee('SEBAGIAN');
+        $this->assertDatabaseCount('pembayarans', 0);
+        $this->assertDatabaseHas('tagihans', ['id' => $tagihan->id, 'status_bayar' => 'belum_lunas']);
     }
 
     public function test_invalid_payment_returns_validation_errors_on_pembayaran_page(): void
@@ -167,7 +157,7 @@ class PembayaranTest extends TestCase
 
         $page = $this->actingAs($admin)->get(route('admin.pembayaran'));
         $page->assertOk();
-        $page->assertSee('Oct 2026');
+        $page->assertSee('Okt 2026');
         $page->assertSee('Nov 2026');
         $page->assertSee($expectedOctCode);
     }
@@ -184,25 +174,11 @@ class PembayaranTest extends TestCase
             ->assertSee($kodeTagihan)
             ->assertSee('Belum Dibayar');
 
-        // 2. Pembayaran sebagian tetap tampil di menu Tagihan dengan status Sebagian
+        // 2. Setelah dilunasi, tidak tampil lagi di Tagihan (termasuk jika filter status=lunas),
+        //    tetapi masuk Riwayat Pembayaran
         $this->actingAs($admin)->post(route('admin.pembayaran.store'), [
             'tagihan_id' => $tagihan->id,
-            'jumlah_bayar' => 12000,
-            'metode_bayar' => 'Tunai',
-            'tgl_bayar' => '2026-11-28',
-        ])->assertRedirect(route('admin.pembayaran'));
-
-        $this->actingAs($admin)
-            ->get(route('admin.tagihan', ['periode' => '2026-11']))
-            ->assertOk()
-            ->assertSee($kodeTagihan)
-            ->assertSee('Sebagian');
-
-        // 3. Setelah pelunasan sisa tagihan, tidak tampil lagi di Tagihan (termasuk jika filter status=lunas),
-        //    tetapi masuk Riwayat Pembayaran dan tetap dihitung sudah terbit di antrean batch (unbilled_count = 0)
-        $this->actingAs($admin)->post(route('admin.pembayaran.store'), [
-            'tagihan_id' => $tagihan->id,
-            'jumlah_bayar' => 20000,
+            'jumlah_bayar' => 32000,
             'metode_bayar' => 'Transfer',
             'tgl_bayar' => '2026-11-29',
         ])->assertRedirect(route('admin.pembayaran'));
@@ -211,7 +187,6 @@ class PembayaranTest extends TestCase
             ->get(route('admin.tagihan', ['periode' => '2026-11']));
         $afterPaidResponse->assertOk();
         $afterPaidResponse->assertDontSee($kodeTagihan);
-        $afterPaidResponse->assertSee('Antrean Kosong (0 Unit Siap Diproses)');
 
         $this->actingAs($admin)
             ->get(route('admin.tagihan', ['periode' => '2026-11', 'status' => 'lunas']))

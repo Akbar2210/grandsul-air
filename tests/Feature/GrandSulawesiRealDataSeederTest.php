@@ -248,7 +248,7 @@ class GrandSulawesiRealDataSeederTest extends TestCase
             ]);
 
         $payResponse->assertOk();
-        $payResponse->assertSee('Apakah Anda ingin mencetak Nota Kriptografis sekarang?');
+        $payResponse->assertSee('Apakah Anda ingin mencetak Nota sekarang?');
         $payResponse->assertSee('Ya, Cetak Nota');
         $payResponse->assertSee('Tidak, Lanjut Pembayaran');
 
@@ -258,7 +258,7 @@ class GrandSulawesiRealDataSeederTest extends TestCase
         $notaResponse = $this->actingAs($admin)->get(route('admin.nota.cetak', $pembayaran->id));
         $notaResponse->assertOk();
         $notaResponse->assertSee('images/logo-arista-jaya.png');
-        $notaResponse->assertSee('TTD DIGITAL RSA-2048');
+        $notaResponse->assertDontSee('TTD DIGITAL RSA-2048');
         $notaResponse->assertSee('Ttd.');
         $notaResponse->assertDontSee('BELUM DIBAYAR');
 
@@ -273,46 +273,6 @@ class GrandSulawesiRealDataSeederTest extends TestCase
         $pdfDownload->assertHeader('content-type', 'application/pdf');
         $this->assertStringContainsString('attachment;', (string) $pdfDownload->headers->get('content-disposition'));
         $this->assertStringStartsWith('%PDF-', (string) $pdfDownload->getContent());
-
-        // Ekstrak URL verifikasi QR dari halaman nota
-        preg_match('/href="([^"]*verifikasi-nota[^"]*)"/', $notaResponse->getContent(), $matches);
-        $this->assertNotEmpty($matches[1] ?? null, 'URL verifikasi QR tidak ditemukan pada halaman nota.');
-        $verifyUrl = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
-
-        // 3. Scan QR valid (LUNAS) -> tampil hijau cerah + TTD penuh
-        $validScan = $this->get($verifyUrl);
-        $validScan->assertOk();
-        $validScan->assertSee('Tanda Tangan Digital Terenkripsi');
-        $validScan->assertSee('RSA-2048 SAH');
-        $validScan->assertSee('images/ttd-pengelola.png');
-        $validScan->assertDontSee('opacity-40 grayscale');
-
-        // 3b. Scan QR valid tapi BELUM LUNAS -> tampil abu-abu / transparan, & cetak PDF diblokir sebelum lunas
-        $tagihan->refresh();
-        $tagihan->status_bayar = 'belum_lunas';
-        $tagihan->save();
-        $unpaidScan = $this->get($verifyUrl);
-        $unpaidScan->assertOk();
-        $unpaidScan->assertSee('BELUM LUNAS');
-        $unpaidScan->assertSee('opacity-40 grayscale');
-        $unpaidScan->assertSee('bg-[#E2E8F0]/75');
-
-        $unpaidPreview = $this->actingAs($admin)->get(route('admin.tagihan.nota', $tagihan->id));
-        $unpaidPreview->assertOk();
-        $unpaidPreview->assertSee('Pratinjau Tagihan');
-        $unpaidPreview->assertDontSee('Cetak Langsung');
-        $unpaidPreview->assertDontSee('Buka PDF');
-
-        $blockedPdf = $this->actingAs($admin)->get(route('admin.tagihan.nota', ['id' => $tagihan->id, 'format' => 'pdf']));
-        $blockedPdf->assertRedirect(route('admin.tagihan.nota', $tagihan->id));
-        $blockedPdf->assertSessionHas('error');
-
-        // 4. Scan QR palsu / dimodifikasi -> TIDAK boleh menampilkan gambar TTD
-        $tamperedUrl = preg_replace('/hash=[a-f0-9]{64}/i', 'hash='.str_repeat('0', 64), $verifyUrl);
-        $invalidScan = $this->get($tamperedUrl);
-        $invalidScan->assertOk();
-        $invalidScan->assertDontSee('images/ttd-pengelola.png');
-        $invalidScan->assertSee('Tanda tangan digital tidak ditampilkan');
     }
 
     public function test_admin_csv_import_supports_blocks_beyond_f_and_ruko(): void

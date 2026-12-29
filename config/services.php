@@ -54,11 +54,6 @@ return [
         'endpoint' => env('FONNTE_API_ENDPOINT', 'https://api.fonnte.com/send'),
     ],
 
-    'rsa' => [
-        'private_key_path' => env('RSA_PRIVATE_KEY_PATH', storage_path('app/keys/rsa_private_2048.pem')),
-        'public_key_path' => env('RSA_PUBLIC_KEY_PATH', storage_path('app/keys/rsa_public_2048.pem')),
-    ],
-
     'geofence' => [
         'center_lat' => (float) env('GEOFENCE_CENTER_LAT', -4.007468),
         'center_lng' => (float) env('GEOFENCE_CENTER_LNG', 119.661131),

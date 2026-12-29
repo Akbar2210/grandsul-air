@@ -66,6 +66,7 @@ class DirectBillingAndManualOcrTest extends TestCase
         $response = $this->actingAs($this->petugas)->post(route('petugas.pindai.store'), [
             'unit_id' => $this->unit->id,
             'angka_meter' => 112,
+            'catatan' => 'Meteran tidak bisa difoto',
             'confidence_score' => 95,
             'latitude' => -4.007468,
             'longitude' => 119.661131,
