@@ -210,13 +210,13 @@ class DashboardController extends Controller
     public function resolveTerflag(Request $request, $id, BatchTagihanService $batchTagihanService)
     {
         $request->validate([
-            'action' => ['required', 'in:validate,edit,reject'],
+            'action' => ['required', 'in:validate,edit,reject,ganti_meter'],
             'angka_meter' => ['required_if:action,edit', 'nullable', 'numeric', 'min:0', 'max:9999999'],
             'catatan' => ['nullable', 'string', 'max:500'],
         ]);
 
         $bacaan = BacaanMeter::with('unit')->findOrFail($id);
-        $action = $request->input('action'); // validate | edit | reject
+        $action = $request->input('action'); // validate | edit | reject | ganti_meter
         $user = Auth::user();
 
         if ($action === 'validate') {
@@ -245,6 +245,44 @@ class DashboardController extends Controller
             ]);
 
             return redirect()->route('admin.terflag')->with('success', "Data meter Unit {$bacaan->unit->nomor_rumah} berhasil divalidasi dan tagihan otomatis diterbitkan.");
+        }
+
+        if ($action === 'ganti_meter') {
+            $standLama = (int) $bacaan->angka_meter_bulanlalu;
+
+            if ((int) $bacaan->angka_meter >= $standLama) {
+                return redirect()->route('admin.terflag', ['id' => $bacaan->id])
+                    ->withErrors(['action' => 'Pilihan "Meter diganti" hanya untuk angka meter yang lebih kecil dari bulan lalu.']);
+            }
+
+            // Meter baru mulai dari 0, jadi pemakaian = angka di meter baru.
+            $bacaan->angka_meter_bulanlalu = 0;
+            $bacaan->status_verifikasi = 'valid';
+            $bacaan->catatan_anomali = trim("Meter diganti (angka meter lama: {$standLama}). ".$request->input('catatan'));
+            $bacaan->save();
+
+            $periodeBacaan = sprintf('%04d-%02d', (int) ($bacaan->tahun ?: now()->year), (int) ($bacaan->bulan ?: now()->month));
+            $batchTagihanService->generateSingleTagihan($bacaan, $periodeBacaan);
+
+            Notifikasi::create([
+                'unit_id' => $bacaan->unit_id,
+                'judul' => 'Meter Diganti & Tagihan Terbit',
+                'pesan' => "Unit {$bacaan->unit->nomor_rumah} ({$bacaan->unit->nama_pemilik}) memakai meter baru. Pemakaian dihitung dari 0 sampai {$bacaan->angka_meter} m³. Tagihan otomatis diterbitkan.",
+                'tipe' => 'valid',
+                'link' => route('admin.tagihan'),
+                'status_terkirim' => true,
+                'is_read' => false,
+                'tgl_kirim' => Carbon::now(),
+            ]);
+
+            AuditLog::create([
+                'user_id' => $user->id,
+                'aktivitas' => "Mencatat pergantian meter unit {$bacaan->unit->nomor_rumah} (meter lama: {$standLama}, meter baru: {$bacaan->angka_meter} m³) dan menerbitkan tagihan otomatis",
+                'ip_address' => $request->ip(),
+                'timestamp' => Carbon::now(),
+            ]);
+
+            return redirect()->route('admin.terflag')->with('success', "Pergantian meter Unit {$bacaan->unit->nomor_rumah} disimpan. Pemakaian {$bacaan->angka_meter} m³ dan tagihan otomatis diterbitkan.");
         }
 
         if ($action === 'edit') {
@@ -1416,7 +1454,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * Render Nota Rekening Air menjadi PDF (DomPDF, continuous form 9,5 x 11 inci) dengan logo tertanam base64.
+     * Render Nota Rekening Air menjadi PDF (DomPDF, setengah lembar continuous form 9,5 x 5,5 inci) dengan logo tertanam base64.
      *
      * @param  array<string, mixed>  $notaData
      */
@@ -1430,7 +1468,7 @@ class DashboardController extends Controller
             'tagihan' => $tagihan,
             'pembayaran' => $pembayaran,
             'logoDataUri' => $this->getLogoAristaDataUri(),
-        ]))->setPaper([0, 0, 684, 792]);
+        ]))->setPaper([0, 0, 684, 396]);
 
         $safeUnit = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) ($tagihan->unit->nomor_rumah ?? 'unit'));
         $safePriode = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) ($tagihan->priode ?? date('Y-m')));

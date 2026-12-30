@@ -50,7 +50,7 @@ class MeterPhotoCleanupTest extends TestCase
         ]);
 
         $now = now();
-        $lastMonth = $now->copy()->subMonth();
+        $lastMonth = $now->copy()->subMonthNoOverflow();
 
         BacaanMeter::query()->create([
             'unit_id' => $unit->id,

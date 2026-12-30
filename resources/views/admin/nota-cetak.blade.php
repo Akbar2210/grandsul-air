@@ -44,21 +44,33 @@
             text-align: center;
         }
 
-        /* PRINT STYLES - CONTINUOUS FORM 9,5 x 11 INCI (TEPI 0,5 INCI = JALUR LUBANG) */
+        /* PRINT STYLES - SETENGAH LEMBAR CONTINUOUS FORM, 9,5 x 5,5 INCI (TEPI 0,5 INCI = JALUR LUBANG) */
         @page {
-            size: 9.5in 11in;
-            margin: 0.3in 0.75in;
+            size: 9.5in 5.5in;
+            /* Margin 0 supaya browser tidak menambah tanggal, judul, dan alamat web; jaraknya diatur di body */
+            margin: 0;
         }
         @media print {
-            html, body {
+            html {
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            body {
                 width: 100% !important;
                 height: auto !important;
                 margin: 0 !important;
-                padding: 0 !important;
+                padding: 0.35in 0.9in 0 !important;
+                box-sizing: border-box !important;
                 background: #FFFFFF !important;
                 font-size: 10px !important;
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
+            }
+            /* Hitam penuh supaya jelas di printer dot matrix */
+            .nota-sheet,
+            .nota-sheet * {
+                color: #000000 !important;
+                border-color: #000000 !important;
             }
             .no-print {
                 display: none !important;
@@ -73,8 +85,8 @@
                 width: 100% !important;
                 max-width: 100% !important;
                 box-shadow: none !important;
-                border: 1px solid #1E293B !important;
-                padding: 4mm 6mm !important;
+                border: 0 !important;
+                padding: 0 !important;
                 page-break-inside: avoid !important;
                 break-inside: avoid !important;
                 page-break-after: avoid !important;
@@ -198,6 +210,11 @@
         <div class="print-blocked-notice p-6 text-center ui-sans font-bold text-sm">
             Tagihan belum dilunasi. Cetak nota hanya diizinkan setelah pembayaran lunas.
         </div>
+    @endif
+    @if($isLunas)
+        <p class="max-w-[920px] mx-auto px-4 mb-3 no-print ui-sans text-xs text-[#475569]">
+            Ukuran kertas nota: <strong>9,5 × 5,5 inci</strong>. Di jendela cetak, pilih printer nota atau <strong>Save as PDF</strong>, bukan Microsoft Print to PDF.
+        </p>
     @endif
     <main class="max-w-[920px] mx-auto px-4 {{ $isLunas ? '' : 'print-blocked-sheet' }}">
         <div class="nota-sheet bg-white border border-[#94A3B8] shadow-md px-6 py-5 sm:px-8 sm:py-6">

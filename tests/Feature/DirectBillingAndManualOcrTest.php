@@ -51,7 +51,7 @@ class DirectBillingAndManualOcrTest extends TestCase
 
     public function test_petugas_store_valid_reading_creates_tagihan_immediately(): void
     {
-        $lastMonth = now()->copy()->subMonth();
+        $lastMonth = now()->copy()->subMonthNoOverflow();
         BacaanMeter::create([
             'unit_id' => $this->unit->id,
             'user_id' => $this->petugas->id,

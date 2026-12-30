@@ -44,7 +44,7 @@ class PetugasLowConfidenceOcrTest extends TestCase
         ]);
 
         // Bacaan bulan lalu (Oktober)
-        $lastMonth = now()->subMonth();
+        $lastMonth = now()->subMonthNoOverflow();
         BacaanMeter::create([
             'unit_id' => $unit->id,
             'user_id' => $petugas->id,
@@ -167,7 +167,7 @@ class PetugasLowConfidenceOcrTest extends TestCase
             'radius_toleransi' => 500,
         ]);
 
-        $lastMonth = now()->subMonth();
+        $lastMonth = now()->subMonthNoOverflow();
         BacaanMeter::create([
             'unit_id' => $unit->id,
             'user_id' => $petugas->id,

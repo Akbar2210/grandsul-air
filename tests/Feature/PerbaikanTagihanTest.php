@@ -277,8 +277,8 @@ class PerbaikanTagihanTest extends TestCase
         $this->assertSame([$pokok + 10000, $pokok + 10000, $pokok], Pembayaran::orderBy('tagihan_id')->pluck('jumlah_bayar')->map(fn ($j) => (float) $j)->all());
         $nota = $this->actingAs($this->admin)->get(route('admin.tagihan.nota', ['id' => $okt->id, 'format' => 'pdf']))->assertOk();
         $this->assertSame('application/pdf', $nota->headers->get('content-type'));
-        // Kertas 9,5 x 11 inci (684 x 792 pt), satu halaman
-        $this->assertMatchesRegularExpression('/MediaBox \[0\.000 0\.000 684\.000 792\.000\]/', $nota->getContent());
+        // Kertas 9,5 x 5,5 inci (684 x 396 pt), satu halaman
+        $this->assertMatchesRegularExpression('/MediaBox \[0\.000 0\.000 684\.000 396\.000\]/', $nota->getContent());
         $this->assertSame(1, preg_match_all('#/Type /Page\b#', $nota->getContent()));
     }
 
@@ -296,6 +296,37 @@ class PerbaikanTagihanTest extends TestCase
 
         $this->assertSame(['2026-12'], Tagihan::pluck('priode')->all());
         $this->actingAs($this->admin)->get(route('admin.tagihan'))->assertDontSee($tombol);
+    }
+
+    public function test_meter_diganti_dihitung_dari_nol(): void
+    {
+        $this->bacaan(11, 900, 910);
+        $mundur = $this->bacaan(12, 910, 8, 'ter_flag');
+
+        $this->actingAs($this->admin)->get(route('admin.terflag', ['id' => $mundur->id]))->assertSee('Meter Diganti');
+        $this->actingAs($this->admin)->post(route('admin.terflag.resolve', $mundur->id), ['action' => 'ganti_meter', 'angka_meter' => 8])
+            ->assertSessionHasNoErrors()->assertSessionHas('success');
+
+        $this->assertSame(8, (int) Tagihan::where('priode', '2026-12')->firstOrFail()->volume_pemakaian);
+        $this->assertSame('valid', $mundur->refresh()->status_verifikasi);
+        $this->assertStringContainsString('910', $mundur->catatan_anomali);
+
+        Carbon::setTestNow(Carbon::parse('2027-01-10 10:00'));
+        $this->catat(['angka_meter' => 20, 'catatan' => 'kaca buram']);
+        $this->assertSame(12, (int) Tagihan::where('priode', '2027-01')->firstOrFail()->volume_pemakaian);
+    }
+
+    public function test_meter_diganti_ditolak_bila_angka_tidak_mundur(): void
+    {
+        $this->bacaan(11, 900, 910);
+        $naik = $this->bacaan(12, 910, 990, 'ter_flag');
+
+        $this->actingAs($this->admin)->get(route('admin.terflag', ['id' => $naik->id]))->assertDontSee('Meter Diganti');
+        $this->actingAs($this->admin)->post(route('admin.terflag.resolve', $naik->id), ['action' => 'ganti_meter', 'angka_meter' => 990])
+            ->assertSessionHasErrors('action');
+
+        $this->assertSame(0, Tagihan::count());
+        $this->assertSame(910, (int) $naik->refresh()->angka_meter_bulanlalu);
     }
 
     private function manual(array $data)

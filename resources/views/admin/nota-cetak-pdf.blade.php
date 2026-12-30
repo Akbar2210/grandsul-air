@@ -43,14 +43,14 @@
     <title>Rekening Air Sumur Bor #{{ $kodeNota }} — Grand Sulawesi Parepare</title>
     <style>
         @page {
-            /* Kertas continuous form 9,5 x 11 inci; tepi 0,5 inci kiri-kanan adalah jalur lubang */
-            size: 9.5in 11in;
-            margin: 0.3in 0.75in;
+            /* Satu nota = setengah lembar continuous form (9,5 x 5,5 inci); tepi 0,5 inci kiri-kanan adalah jalur lubang */
+            size: 9.5in 5.5in;
+            margin: 0.4in 0.9in 0.2in;
         }
         body {
             font-family: DejaVu Sans Mono, Courier New, monospace;
-            color: #111827;
-            font-size: 11px;
+            color: #000000;
+            font-size: 10px;
             line-height: 1.28;
             margin: 0;
             padding: 0;
@@ -63,21 +63,21 @@
         }
         .kop-table {
             width: 100%;
-            border-bottom: 1.5px solid #1E293B;
-            margin-bottom: 6px;
+            border-bottom: 1.5px solid #000000;
+            margin-bottom: 5.5px;
         }
         .kop-logo-cell {
             width: 24%;
             text-align: center;
             vertical-align: middle;
-            padding-bottom: 5px;
+            padding-bottom: 4.5px;
         }
         .kop-title-cell {
             width: 76%;
             text-align: center;
             vertical-align: middle;
-            padding-right: 29px;
-            padding-bottom: 5px;
+            padding-right: 26.5px;
+            padding-bottom: 4.5px;
         }
         .nota-table {
             width: 100%;
@@ -85,9 +85,9 @@
         }
         .nota-table th,
         .nota-table td {
-            border: 1px solid #334155;
+            border: 1px solid #000000;
             padding: 3px 5px;
-            font-size: 10px;
+            font-size: 9px;
             line-height: 1.25;
         }
         .nota-table th {
@@ -108,8 +108,8 @@
             background-color: #F8FAFC;
         }
         .ttd-box {
-            width: 162px;
-            margin: 6px auto 0 auto;
+            width: 149px;
+            margin: 5.5px auto 0 auto;
             text-align: center;
         }
     </style>
@@ -120,18 +120,18 @@
         <tr>
             <td class="kop-logo-cell">
                 @if(! empty($logoDataUri))
-                    <img src="{{ $logoDataUri }}" alt="Logo PT. Arista Jaya" style="width: 53px; height: auto;">
+                    <img src="{{ $logoDataUri }}" alt="Logo PT. Arista Jaya" style="width: 49px; height: auto;">
                 @endif
-                <div style="font-size: 9.5px; font-weight: bold; margin-top: 2.5px;">PT. ARISTA JAYA</div>
-                <div style="font-size: 8px; color: #334155;">General Kontraktor dan Real Estate</div>
+                <div style="font-size: 8.5px; font-weight: bold; margin-top: 2.5px;">PT. ARISTA JAYA</div>
+                <div style="font-size: 7.5px; color: #000000;">General Kontraktor dan Real Estate</div>
             </td>
             <td class="kop-title-cell">
-                <div style="font-size: 11.5px; font-weight: bold; letter-spacing: 1px;">PERUMAHAN</div>
-                <div style="font-size: 16px; font-weight: bold; letter-spacing: 0.8px;">GRAND SULAWESI PAREPARE</div>
-                <div style="font-size: 8.5px; color: #334155; margin-top: 2.5px;">
+                <div style="font-size: 10.5px; font-weight: bold; letter-spacing: 1px;">PERUMAHAN</div>
+                <div style="font-size: 14.5px; font-weight: bold; letter-spacing: 0.8px;">GRAND SULAWESI PAREPARE</div>
+                <div style="font-size: 8px; color: #000000; margin-top: 2.5px;">
                     KANTOR PUSAT : Jl. Tun Abdul Razak-Perum Bumi Aroepala Ruko 10-12 Telp/Fax 2079998-8223011 Gowa
                 </div>
-                <div style="font-size: 8.5px; color: #334155;">
+                <div style="font-size: 8px; color: #000000;">
                     CABANG PAREPARE : Jl. Jend. M. Yusuf/Lingkar Blok A No.12 Kel. Lompoe-Kec. Bacukiki Telp. 0421-3313537
                 </div>
             </td>
@@ -139,13 +139,13 @@
     </table>
 
     {{-- Subjudul --}}
-    <div class="text-center" style="margin-bottom: 6px;">
-        <div style="font-size: 11.5px; font-weight: bold; letter-spacing: 1px;">REKENING AIR SUMUR BOR</div>
-        <div style="font-size: 11px; font-weight: bold;">BULAN {{ $periodeLabel }}</div>
+    <div class="text-center" style="margin-bottom: 5.5px;">
+        <div style="font-size: 10.5px; font-weight: bold; letter-spacing: 1px;">REKENING AIR SUMUR BOR</div>
+        <div style="font-size: 10px; font-weight: bold;">BULAN {{ $periodeLabel }}</div>
     </div>
 
     {{-- 2. IDENTITAS PELANGGAN --}}
-    <table class="nota-table" style="margin-bottom: 7px;">
+    <table class="nota-table" style="margin-bottom: 6.5px;">
         <tr>
             <td style="width: 14%;" class="font-bold">No. Langg</td>
             <td style="width: 14%;" class="font-bold">Gol. Tarif</td>
@@ -161,9 +161,9 @@
     </table>
 
     {{-- 3. HARGA AIR (KIRI) & ADM DLL (KANAN) --}}
-    <table class="full-w" style="margin-bottom: 7px;">
+    <table class="full-w" style="margin-bottom: 6.5px;">
         <tr>
-            <td style="width: 54%; vertical-align: top; padding-right: 12px;">
+            <td style="width: 54%; vertical-align: top; padding-right: 11px;">
                 <table class="nota-table">
                     <thead>
                         <tr>
@@ -188,7 +188,7 @@
                     </tbody>
                 </table>
             </td>
-            <td style="width: 46%; vertical-align: top; padding-left: 12px;">
+            <td style="width: 46%; vertical-align: top; padding-left: 11px;">
                 <table class="nota-table">
                     <thead>
                         <tr>
@@ -221,7 +221,7 @@
     {{-- 4. BAGIAN BAWAH: STAND METER + TTD (KIRI) & RINGKASAN TOTAL BAYAR (KANAN) --}}
     <table class="full-w">
         <tr>
-            <td style="width: 54%; vertical-align: top; padding-right: 12px;">
+            <td style="width: 54%; vertical-align: top; padding-right: 11px;">
                 <table class="nota-table text-center" style="width: 78%;">
                     <thead>
                         <tr>
@@ -239,14 +239,14 @@
                     </tbody>
                 </table>
 
-                <div class="ttd-box" style="margin-left: 21.5px;">
-                    <div style="font-size: 10px; font-weight: bold;">Ttd.</div>
-                    <div style="height: 57.5px;"></div>
-                    <div style="font-size: 10px; font-weight: bold; text-decoration: underline; margin-top: 2.5px;">Admin</div>
-                    <div style="font-size: 9.5px; color: #334155;">PT. Arista Jaya</div>
+                <div class="ttd-box" style="margin-left: 20px;">
+                    <div style="font-size: 9px; font-weight: bold;">Ttd.</div>
+                    <div style="height: 53px;"></div>
+                    <div style="font-size: 9px; font-weight: bold; text-decoration: underline; margin-top: 2.5px;">Admin</div>
+                    <div style="font-size: 8.5px; color: #000000;">PT. Arista Jaya</div>
                 </div>
             </td>
-            <td style="width: 46%; vertical-align: top; padding-left: 12px;">
+            <td style="width: 46%; vertical-align: top; padding-left: 11px;">
                 <table class="nota-table">
                     <thead>
                         <tr>
@@ -273,7 +273,7 @@
                         </tr>
                         <tr class="font-bold bg-soft">
                             <td colspan="2">TOTAL BAYAR</td>
-                            <td class="text-right" style="font-size: 11.5px;">Rp {{ number_format($totalBayar, 0, ',', '.') }}</td>
+                            <td class="text-right" style="font-size: 10.5px;">Rp {{ number_format($totalBayar, 0, ',', '.') }}</td>
                         </tr>
                     </tbody>
                 </table>

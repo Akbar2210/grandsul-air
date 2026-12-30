@@ -260,6 +260,14 @@
                             <span>Validasi Pembacaan (Stand Sesuai)</span>
                         </button>
 
+                        @if($selected->angka_meter < $selected->angka_meter_bulanlalu)
+                        <button type="submit" name="action" value="ganti_meter"
+                                onclick="return confirm('Meter rumah ini benar sudah diganti baru? Pemakaian akan dihitung {{ (int) $selected->angka_meter }} m³ dan tagihan langsung terbit.')"
+                                class="w-full py-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] text-white font-normal text-xs flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer">
+                            <span>Meter Diganti (Hitung dari 0)</span>
+                        </button>
+                        @endif
+
                         <button type="submit" name="action" value="reject"
                                 class="w-full py-3 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] active:scale-[0.99] text-white font-normal text-xs flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer">
                             <span>Tolak (Foto Ulang)</span>
