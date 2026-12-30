@@ -329,6 +329,60 @@ class PerbaikanTagihanTest extends TestCase
         $this->assertSame(910, (int) $naik->refresh()->angka_meter_bulanlalu);
     }
 
+    public function test_admin_mereset_angka_bulan_lalu_saat_meter_diganti(): void
+    {
+        $lama = $this->bacaan(11, 880, 910);
+        $this->resetMeter($lama)->assertSessionHasNoErrors()->assertSessionHas('success');
+
+        $this->assertSame(910, (int) $lama->refresh()->angka_meter);
+        $this->get(route('admin.master', ['tab' => 'unit', 'cari' => 'Z-1']))->assertOk()->assertSee('Meter baru, mulai dari 0')->assertSee('Batalkan Reset');
+        $this->actingAs($this->petugas)->get(route('petugas.pindai', ['unit_id' => $this->unit->id]))->assertOk()->assertViewHas('angkaLalu', 0.0);
+
+        $this->catat(['angka_meter' => 8, 'catatan' => 'kaca buram']);
+        $this->assertSame(8, (int) Tagihan::where('priode', '2026-12')->firstOrFail()->volume_pemakaian);
+
+        Carbon::setTestNow(Carbon::parse('2027-01-10 10:00'));
+        $this->catat(['angka_meter' => 20, 'catatan' => 'kaca buram']);
+        $this->assertSame(12, (int) Tagihan::where('priode', '2027-01')->firstOrFail()->volume_pemakaian);
+    }
+
+    public function test_cari_unit_di_data_master(): void
+    {
+        UnitHunian::create(['blok_id' => $this->unit->blok_id, 'nomor_rumah' => 'Z-25', 'nama_pemilik' => 'Budi', 'nomor_wa' => '0800', 'status_huni' => 'Dihuni']);
+
+        foreach (['Z-25', 'z25', 'Z.25', 'budi'] as $cari) {
+            $units = $this->actingAs($this->admin)->get(route('admin.master', ['tab' => 'unit', 'cari' => $cari]))->assertOk()->viewData('units');
+            $this->assertSame(['Z-25'], $units->pluck('nomor_rumah')->all(), $cari);
+        }
+    }
+
+    public function test_reset_meter_bisa_dibatalkan(): void
+    {
+        $this->resetMeter($this->bacaan(11, 880, 910));
+        $this->actingAs($this->admin)->delete(route('admin.master.unit.ganti-meter.batal', $this->unit->id))->assertSessionHas('success');
+        $this->catat(['angka_meter' => 930, 'catatan' => 'kaca buram']);
+
+        $this->assertSame(20, (int) Tagihan::firstOrFail()->volume_pemakaian);
+    }
+
+    public function test_reset_meter_ditolak_bila_tidak_sah(): void
+    {
+        $lama = $this->bacaan(11, 880, 910);
+        $this->actingAs($this->petugas)->post(route('admin.master.unit.ganti-meter', $this->unit->id), ['bacaan_id' => $lama->id, 'catatan' => 'x'])->assertForbidden();
+        $this->actingAs($this->admin)->post(route('admin.master.unit.ganti-meter', $this->unit->id), ['bacaan_id' => $lama->id])->assertSessionHasErrors('catatan');
+
+        $baru = $this->bacaan(12, 910, 8, 'ter_flag');
+        $this->resetMeter($lama)->assertSessionHas('error');
+        $this->resetMeter($baru)->assertRedirect(route('admin.terflag', ['id' => $baru->id]));
+
+        $this->assertNull($this->unit->refresh()->ganti_meter_bacaan_id);
+    }
+
+    private function resetMeter(BacaanMeter $bacaan)
+    {
+        return $this->actingAs($this->admin)->post(route('admin.master.unit.ganti-meter', $this->unit->id), ['bacaan_id' => $bacaan->id, 'catatan' => 'Meter lama macet']);
+    }
+
     private function manual(array $data)
     {
         return $this->actingAs($this->admin)->post(route('admin.tagihan.manual.store'), $data + ['unit_id' => $this->unit->id, 'bulan' => 10, 'tahun' => 2026]);

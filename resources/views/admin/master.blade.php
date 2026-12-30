@@ -16,6 +16,8 @@
     togglePetugasModal: false,
     cleanupPhotoModal: false,
     addBlokModal: false,
+    gantiMeterModal: false,
+    meterData: { id: '', nomor_rumah: '', nama_pemilik: '', bacaan_id: '', angka: 0, periode: '' },
     unitData: { id: '', nomor_rumah: '', blok_id: '', nama_pemilik: '', nomor_wa: '', status_huni: 'Dihuni' },
     tarifData: { id: '', blok_konsumsi: '', batas_bawah: 0, batas_atas: '', tarif_per_m3: 0 },
     petugasData: { id: '', name: '', email: '', password: '', zona_type: 'semua', zona_blok: [], is_active: true },
@@ -196,6 +198,9 @@
             <form method="GET" action="{{ route('admin.master') }}" class="flex flex-wrap items-center gap-3 min-w-0">
                 <input type="hidden" name="tab" value="unit">
 
+                <input type="search" name="cari" value="{{ request('cari') }}" placeholder="Ketik nomor unit / nama"
+                       class="w-48 px-3.5 py-2 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB] shadow-xs">
+
                 <select name="blok" class="pl-3.5 pr-10 py-2 rounded-xl border border-[#CBD5E1] text-xs font-semibold text-[#0F172A] bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB] shadow-xs">
                     <option value="">Semua Blok (A – Z)</option>
                     @foreach($bloks as $b)
@@ -240,11 +245,18 @@
                 </thead>
                 <tbody class="divide-y divide-[#F1F5F9]">
                     @forelse($units as $u)
+                    @php
+                        $akhir = $bacaanTerakhir->get($u->id);
+                        $meterBaru = $akhir && (int) $u->ganti_meter_bacaan_id === (int) $akhir->id;
+                    @endphp
                     <tr class="hover:bg-[#F8FAFC] transition-colors">
                         <td class="py-3.5 px-6 whitespace-nowrap">
                             <span class="font-bold font-mono text-xs text-[#0F172A] tabular-nums">
                                 {{ $u->nomor_rumah }}
                             </span>
+                            @if($meterBaru)
+                            <span class="block mt-0.5 text-[10px] font-semibold text-[#2563EB]">Meter baru, mulai dari 0</span>
+                            @endif
                         </td>
                         <td class="py-3.5 px-4 font-semibold text-[#0F172A] whitespace-nowrap">
                             {{ $u->blok->nama_blok ?? 'Blok A' }}
@@ -272,6 +284,22 @@
                             <button type="button" @click="openEditUnit({{ Js::from($u) }})" class="inline-flex items-center justify-center px-3 py-1 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] text-xs font-bold text-[#2563EB] transition-colors cursor-pointer shadow-2xs">
                                 Kelola
                             </button>
+                            @if($meterBaru)
+                            <form action="{{ route('admin.master.unit.ganti-meter.batal', $u->id) }}" method="POST" class="inline"
+                                  onsubmit="return confirm('Batalkan reset meter? Pencatatan berikutnya kembali dihitung dari {{ (int) $akhir->angka_meter }}.')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="inline-flex items-center justify-center px-3 py-1 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-xs font-bold text-[#0F172A] transition-colors cursor-pointer shadow-2xs">
+                                    Batalkan Reset
+                                </button>
+                            </form>
+                            @elseif($akhir)
+                            <button type="button"
+                                    @click="meterData = {{ Js::from(['id' => $u->id, 'nomor_rumah' => $u->nomor_rumah, 'nama_pemilik' => $u->nama_pemilik, 'bacaan_id' => $akhir->id, 'angka' => (int) $akhir->angka_meter, 'periode' => \Carbon\Carbon::create((int) $akhir->tahun, (int) $akhir->bulan, 1)->translatedFormat('F Y')]) }}; gantiMeterModal = true"
+                                    class="inline-flex items-center justify-center px-3 py-1 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-xs font-bold text-[#0F172A] transition-colors cursor-pointer shadow-2xs">
+                                Ganti Meter
+                            </button>
+                            @endif
                         </td>
                     </tr>
                     @empty
@@ -682,6 +710,42 @@
                     </button>
                     <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-xs">
                         Simpan Tarif
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- ==================== MODAL GANTI METER ==================== --}}
+    <div x-show="gantiMeterModal" class="fixed inset-0 z-[999] flex items-center justify-center p-4 sm:p-6 bg-[#0F172A]/60" style="display: none;">
+        <div class="bg-white rounded-2xl border border-[#CBD5E1] shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8" @click.away="gantiMeterModal = false">
+            <div class="pb-4 border-b border-[#F1F5F9]">
+                <h3 class="text-base font-bold text-[#0F172A]">Ganti Meter <span x-text="meterData.nomor_rumah"></span></h3>
+                <p class="text-xs text-[#64748B]" x-text="meterData.nama_pemilik"></p>
+            </div>
+
+            <form :action="'{{ url('admin/master/unit') }}/' + meterData.id + '/ganti-meter'" method="POST" class="mt-5 space-y-4 text-xs">
+                @csrf
+                <input type="hidden" name="bacaan_id" :value="meterData.bacaan_id">
+
+                <div class="p-4 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] text-[#334155] space-y-1">
+                    <p>Angka terakhir (<span x-text="meterData.periode"></span>):
+                        <strong class="font-mono text-[#0F172A]"><span x-text="meterData.angka"></span> → 0</strong></p>
+                    <p>Pencatatan berikutnya dihitung dari 0. Catatan dan nota bulan sebelumnya tidak berubah.</p>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-[#0F172A] mb-1">Laporan warga / alasan <span class="text-[#E11D48]">*</span></label>
+                    <textarea name="catatan" rows="2" required maxlength="500" placeholder="Contoh: meter lama macet, diganti tanggal 5"
+                              class="w-full px-3.5 py-2.5 rounded-xl border border-[#CBD5E1] text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"></textarea>
+                </div>
+
+                <div class="pt-4 flex items-center justify-end gap-2.5 border-t border-[#F1F5F9]">
+                    <button type="button" @click="gantiMeterModal = false" class="px-4 py-2.5 rounded-xl border border-[#CBD5E1] text-[#64748B] hover:text-[#0F172A] font-bold text-xs">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs shadow-xs cursor-pointer">
+                        Reset ke 0
                     </button>
                 </div>
             </form>

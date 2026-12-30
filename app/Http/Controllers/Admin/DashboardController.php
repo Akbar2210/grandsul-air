@@ -1790,7 +1790,19 @@ class DashboardController extends Controller
         $selectedBlok = $request->get('blok');
         $selectedStatus = $request->get('status');
 
+        $cari = trim((string) $request->get('cari'));
+
         $units = UnitHunian::with('blok')
+            ->when($cari !== '', function ($q) use ($cari) {
+                // K142, K.142, dan K 142 dianggap sama dengan K-142.
+                $nomor = str_replace(['-', '.', ' '], '', $cari);
+                $q->where(function ($w) use ($cari, $nomor) {
+                    $w->where('nama_pemilik', 'like', "%{$cari}%");
+                    if ($nomor !== '') {
+                        $w->orWhereRaw("REPLACE(nomor_rumah, '-', '') LIKE ?", ["{$nomor}%"]);
+                    }
+                });
+            })
             ->when($selectedBlok, function ($q) use ($selectedBlok) {
                 $q->where('blok_id', $selectedBlok);
             })
@@ -1800,6 +1812,10 @@ class DashboardController extends Controller
             ->orderBy('nomor_rumah')
             ->paginate(15)
             ->withQueryString();
+
+        $bacaanTerakhir = $activeTab === 'unit'
+            ? $units->getCollection()->mapWithKeys(fn (UnitHunian $u) => [$u->id => $u->bacaanTerakhir()])
+            : collect();
 
         $totalUnitsCount = UnitHunian::count();
         $totalBloksCount = $bloks->count();
@@ -1831,6 +1847,7 @@ class DashboardController extends Controller
         return view('admin.master', compact(
             'activeTab',
             'units',
+            'bacaanTerakhir',
             'bloks',
             'tarifs',
             'petugasList',
@@ -1955,6 +1972,64 @@ class DashboardController extends Controller
         ]);
 
         return redirect()->route('admin.master', ['tab' => 'unit'])->with('success', "Data unit {$unit->nomor_rumah} berhasil diperbarui.");
+    }
+
+    /**
+     * Pengajuan ganti meter dari warga: pencatatan berikutnya dihitung dari 0.
+     * Catatan dan tagihan bulan sebelumnya tidak diubah.
+     */
+    public function gantiMeter(Request $request, int|string $id)
+    {
+        $validated = $request->validate([
+            'bacaan_id' => ['required', 'integer'],
+            'catatan' => ['required', 'string', 'max:500'],
+        ], [
+            'catatan.required' => 'Isi laporan warga atau alasan penggantian meter.',
+        ]);
+
+        $unit = UnitHunian::findOrFail($id);
+        $bacaan = $unit->bacaanTerakhir();
+        $kembali = redirect()->route('admin.master', ['tab' => 'unit', 'cari' => $unit->nomor_rumah]);
+
+        // Petugas bisa saja mencatat rumah ini setelah halaman admin dibuka.
+        if (! $bacaan || (int) $bacaan->id !== (int) $validated['bacaan_id']) {
+            return $kembali->with('error', "Catatan meter Unit {$unit->nomor_rumah} baru saja berubah. Periksa lagi angkanya, lalu ulangi.");
+        }
+
+        if ($bacaan->status_verifikasi === 'ter_flag') {
+            return redirect()->route('admin.terflag', ['id' => $bacaan->id])
+                ->with('error', "Unit {$unit->nomor_rumah} masih punya catatan yang perlu ditinjau. Selesaikan dulu di sini.");
+        }
+
+        $unit->update(['ganti_meter_bacaan_id' => $bacaan->id]);
+
+        AuditLog::create([
+            'user_id' => Auth::id(),
+            'aktivitas' => "Mencatat pengajuan ganti meter unit {$unit->nomor_rumah}: angka bulan lalu {$bacaan->angka_meter} direset ke 0. Alasan: {$validated['catatan']}",
+            'ip_address' => $request->ip(),
+            'timestamp' => Carbon::now(),
+        ]);
+
+        return $kembali->with('success', "Meter Unit {$unit->nomor_rumah} dicatat sudah diganti. Pencatatan berikutnya dihitung dari 0.");
+    }
+
+    /**
+     * Batalkan reset ganti meter selama meter baru belum dicatat.
+     */
+    public function batalGantiMeter(Request $request, int|string $id)
+    {
+        $unit = UnitHunian::findOrFail($id);
+        $unit->update(['ganti_meter_bacaan_id' => null]);
+
+        AuditLog::create([
+            'user_id' => Auth::id(),
+            'aktivitas' => "Membatalkan pengajuan ganti meter unit {$unit->nomor_rumah}",
+            'ip_address' => $request->ip(),
+            'timestamp' => Carbon::now(),
+        ]);
+
+        return redirect()->route('admin.master', ['tab' => 'unit', 'cari' => $unit->nomor_rumah])
+            ->with('success', "Reset meter Unit {$unit->nomor_rumah} dibatalkan. Angka bulan lalu dipakai seperti semula.");
     }
 
     /**

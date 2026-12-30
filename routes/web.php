@@ -76,6 +76,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/master/unit/template', [AdminDashboardController::class, 'downloadUnitTemplate'])->name('master.unit.template');
     Route::post('/master/unit/{id}', [AdminDashboardController::class, 'updateUnit'])->name('master.unit.update');
     Route::delete('/master/unit/{id}', [AdminDashboardController::class, 'destroyUnit'])->name('master.unit.destroy');
+    Route::post('/master/unit/{id}/ganti-meter', [AdminDashboardController::class, 'gantiMeter'])->name('master.unit.ganti-meter');
+    Route::delete('/master/unit/{id}/ganti-meter', [AdminDashboardController::class, 'batalGantiMeter'])->name('master.unit.ganti-meter.batal');
     Route::post('/master/tarif', [AdminDashboardController::class, 'storeTarif'])->name('master.tarif.store');
     Route::post('/master/tarif/{id}', [AdminDashboardController::class, 'updateTarif'])->name('master.tarif.update');
     Route::delete('/master/tarif/{id}', [AdminDashboardController::class, 'destroyTarif'])->name('master.tarif.destroy');

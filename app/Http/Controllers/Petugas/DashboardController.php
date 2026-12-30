@@ -288,12 +288,7 @@ class DashboardController extends Controller
 
             $bacaanBulanLalu = BacaanMeter::patokanSebelum($selectedUnit->id, $currentYear, $currentMonth);
 
-            if ($bacaanBulanLalu && $bacaanBulanLalu->angka_meter !== null) {
-                $angkaLalu = (float) $bacaanBulanLalu->angka_meter;
-
-            } else {
-                $angkaLalu = 0.0;
-            }
+            $angkaLalu = (float) $selectedUnit->angkaPatokan($bacaanBulanLalu);
         }
 
         // 6. Map seluruh unit dalam blok untuk interaktivitas Alpine.js di Blade
@@ -504,7 +499,7 @@ class DashboardController extends Controller
         $bacaanLalu = BacaanMeter::patokanSebelum($unit->id, $currentYear, $currentMonth);
 
         $isFirstReading = ($bacaanLalu === null);
-        $angkaBulanLalu = $bacaanLalu ? (float) $bacaanLalu->angka_meter : 0.0;
+        $angkaBulanLalu = (float) $unit->angkaPatokan($bacaanLalu);
         $angkaSekarang = (float) $request->angka_meter;
         $confidenceScore = $request->filled('confidence_score') ? (float) $request->confidence_score : null;
         $isOcrCorrected = $request->boolean('is_ocr_corrected');
