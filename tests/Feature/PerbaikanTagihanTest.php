@@ -282,20 +282,18 @@ class PerbaikanTagihanTest extends TestCase
         $this->assertSame(1, preg_match_all('#/Type /Page\b#', $nota->getContent()));
     }
 
-    public function test_tagihan_massal_desember_bisa_diterbitkan_di_bulan_januari(): void
+    public function test_tombol_tagihan_massal_tidak_ditampilkan(): void
     {
         $this->bacaan(11, 80, 90);
         $this->bacaan(12, 90, 100);
         Carbon::setTestNow(Carbon::parse('2027-01-10 10:00'));
-        $tombol = 'Terbitkan Tagihan Desember 2026';
 
         $this->actingAs($this->admin)->get(route('admin.tagihan'))
-            ->assertOk()->assertSee($tombol)->assertDontSee('Terbitkan Tagihan November');
+            ->assertOk()->assertDontSee('Terbitkan Tagihan')->assertDontSee('Tagihan Massal');
 
-        $this->actingAs($this->admin)->post(route('admin.tagihan.batch'), ['periode' => '2026-12']);
-
-        $this->assertSame(['2026-12'], Tagihan::pluck('priode')->all());
-        $this->actingAs($this->admin)->get(route('admin.tagihan'))->assertDontSee($tombol);
+        // Tagihan Januari tetap terbit otomatis dari angka Desember, tanpa menerbitkan Desember.
+        $this->catat(['angka_meter' => 115, 'catatan' => 'kaca buram']);
+        $this->assertSame(['2027-01' => 15], Tagihan::pluck('volume_pemakaian', 'priode')->map(fn ($v) => (int) $v)->all());
     }
 
     public function test_meter_diganti_dihitung_dari_nol(): void

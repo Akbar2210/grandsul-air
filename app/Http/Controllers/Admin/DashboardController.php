@@ -359,42 +359,6 @@ class DashboardController extends Controller
      * @param  array<int, string>  $extraPeriods
      * @return array<string, string>
      */
-    // Bulan pertama yang ditagih lewat sistem. Bacaan sebelumnya hanya dipakai sebagai stand awal.
-    private const PERIODE_TAGIHAN_PERTAMA = '2026-12';
-
-    /**
-     * Periode yang punya bacaan valid tetapi tagihannya belum terbit.
-     *
-     * @return array<string, array{label: string, jumlah: int}>
-     */
-    private function periodeBelumDitagih(BatchTagihanService $batchTagihanService): array
-    {
-        [$tahun, $bulan] = array_map('intval', explode('-', self::PERIODE_TAGIHAN_PERTAMA));
-
-        $periods = BacaanMeter::query()
-            ->where('status_verifikasi', 'valid')
-            ->whereRaw('(tahun * 12 + bulan) >= ?', [$tahun * 12 + $bulan])
-            ->select('tahun', 'bulan')
-            ->distinct()
-            ->orderByDesc('tahun')
-            ->orderByDesc('bulan')
-            ->get();
-
-        $options = [];
-        foreach ($periods as $p) {
-            $priode = sprintf('%04d-%02d', (int) $p->tahun, (int) $p->bulan);
-            $jumlah = count($batchTagihanService->getPendingBacaanIdsForPeriode($priode)['pending_bacaan_ids']);
-            if ($jumlah > 0) {
-                $options[$priode] = [
-                    'label' => Carbon::createFromFormat('!Y-m', $priode)->translatedFormat('F Y'),
-                    'jumlah' => $jumlah,
-                ];
-            }
-        }
-
-        return $options;
-    }
-
     private function buildPeriodeOptions(array $extraPeriods = []): array
     {
         $now = Carbon::now();
@@ -423,7 +387,7 @@ class DashboardController extends Controller
      * 3. Tagihan & Batch Processing
      * Sesuai SRS Page 10 & Lampiran B (c)
      */
-    public function tagihan(Request $request, MeterPhotoStorageService $photoStorage, BatchTagihanService $batchTagihanService)
+    public function tagihan(Request $request, MeterPhotoStorageService $photoStorage)
     {
         $now = Carbon::now();
         $periodeStr = $now->translatedFormat('F Y');
@@ -536,10 +500,7 @@ class DashboardController extends Controller
                 : null;
         }
 
-        $periodeBelumDitagih = $this->periodeBelumDitagih($batchTagihanService);
-
         return view('admin.tagihan', compact(
-            'periodeBelumDitagih',
             'tagihans',
             'photoUrls',
             'bloks',

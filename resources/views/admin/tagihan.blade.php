@@ -235,31 +235,7 @@
         </form>
     </div>
 
-    {{-- Tagihan terbit otomatis saat petugas mencatat; panel ini untuk bacaan yang masuk lewat impor --}}
-    @if($isBatchRunning)
-        <div class="px-4 py-3 bg-white border border-[#CBD5E1] rounded-xl text-sm font-medium text-[#0F172A] shadow-xs"
-             x-init="setTimeout(() => window.location.href = {{ Js::from(route('admin.tagihan', ['batch_id' => $activeBatchId, 'periode' => $selectedPeriode ?: null])) }}, 3000)">
-            Sedang menerbitkan tagihan. Halaman ini dimuat ulang otomatis.
-        </div>
-    @elseif($periodeBelumDitagih)
-        <div class="bg-white rounded-xl border border-[#CBD5E1] p-4 sm:p-5 shadow-sm space-y-3">
-            <div>
-                <h3 class="text-sm font-bold text-[#0F172A]">Tagihan Massal</h3>
-                <p class="text-[11px] text-[#64748B] mt-0.5">Ada angka meter yang sudah valid tetapi tagihannya belum terbit.</p>
-            </div>
-            @foreach($periodeBelumDitagih as $ym => $info)
-            <form action="{{ route('admin.tagihan.batch') }}" method="POST" class="flex flex-wrap items-center justify-between gap-3"
-                  onsubmit="if (! confirm({{ Js::from("Terbitkan {$info['jumlah']} tagihan untuk {$info['label']}?") }})) return false; this.querySelector('button').disabled = true;">
-                @csrf
-                <input type="hidden" name="periode" value="{{ $ym }}">
-                <span class="text-xs font-semibold text-[#334155]">{{ $info['label'] }}: {{ $info['jumlah'] }} unit belum ditagih</span>
-                <button type="submit" class="btn-cyan-cta px-4 py-2.5 text-xs font-bold shadow-sm cursor-pointer whitespace-nowrap disabled:opacity-60">
-                    Terbitkan Tagihan {{ $info['label'] }}
-                </button>
-            </form>
-            @endforeach
-        </div>
-    @endif
+    {{-- Tidak ada tombol Tagihan Massal: tagihan terbit otomatis setiap data meter valid masuk --}}
 
     {{-- ==================== TABEL DAFTAR TAGIHAN ==================== --}}
     <div class="bg-white rounded-xl border border-[#CBD5E1] shadow-sm overflow-hidden">
@@ -291,7 +267,7 @@
                         <th class="py-3.5 px-4 whitespace-nowrap">Jatuh Tempo</th>
                         <th class="py-3.5 px-4 text-center whitespace-nowrap">Status</th>
                         <th class="py-3.5 px-4 text-center whitespace-nowrap">Pratinjau Nota</th>
-                        <th class="py-3.5 px-5 text-center whitespace-nowrap">Aksi</th>
+                        <th class="py-3.5 px-5 text-center whitespace-nowrap sticky right-0 bg-[#F8FAFC] border-l border-[#CBD5E1]">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[#F1F5F9]">
@@ -425,10 +401,11 @@
                             </a>
                             @endif
                         </td>
-                        <td class="py-3.5 px-5 text-center whitespace-nowrap">
+                        {{-- Menempel di kanan supaya tombol Bayar selalu terlihat di layar sempit --}}
+                        <td class="py-3.5 px-5 text-center whitespace-nowrap sticky right-0 bg-white border-l border-[#CBD5E1]">
                             @if($t->status_bayar !== 'lunas')
                             <a href="{{ route('admin.pembayaran', ['tagihan_id' => $t->id]) }}"
-                               class="inline-flex items-center px-3 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-[#F1F5F9] text-[#2563EB] border border-[#CBD5E1] font-normal text-[11px] transition-colors">
+                               class="inline-flex items-center px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-[11px] transition-colors">
                                 Bayar
                             </a>
                             @else
